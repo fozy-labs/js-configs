@@ -5,29 +5,72 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
 
-## [0.1.2]
+### Changed
+
+- `LICENSE`: the copyright holder is now Vladimir Panev (previously fozy-labs).
+- Development: `npm test` now type-checks the test sources (`tsc --project tsconfig.test.json`) before running Vitest. The separate `ts-check:tests` script was removed.
+
+### Removed
+
+- Repository-only: GitHub Actions workflows (CI and tag-triggered npm publish), Dependabot configuration and AI-assistant instructions (`.github/`), and internal design notes (`.thoughts/`). The published package is unaffected. Releases are now built and published manually.
+
+## [0.1.3] - 2026-03-20
+
+The first release on npm after 0.1.0. It contains the changes from 0.1.1 and 0.1.2, which were tagged but never published. The package contents are the same as in 0.1.2.
 
 ### Fixed
-- Fixed prettier (`@fozy-labs/js-configs/prettier`) to correctly work with ecma stage 3 decorators.
+
+- Repository-only: the npm publish workflow now passes `NODE_AUTH_TOKEN`, so tagged releases can be published.
+
+## [0.1.2] - 2026-03-20
+
+_Tagged in git but not published to npm. The changes are included in 0.1.3._
+
+There are no functional changes to the package.
+
+### Changed
+
+- Repository-only: test fixtures (`src/__tests__/fixtures/`) are excluded from Prettier, and the GitHub Actions `actions/checkout` and `actions/setup-node` versions were updated.
+
+## [0.1.1] - 2026-03-20
+
+_Tagged in git but not published to npm. The changes are included in 0.1.3._
+
+### Added
+
+- `engines` field in `package.json`: Node.js `>=22.0.0`.
+
+### Fixed
+
+- Prettier config (`@fozy-labs/js-configs/prettier`): import sorting now handles files with TC39 stage 3 decorators. `importOrderParserPlugins` is set to `["typescript", "jsx", '["decorators", { "decoratorsBeforeExport": true }]']`. Projects that use legacy (`experimentalDecorators`) decorator syntax may need to override `importOrderParserPlugins`.
 
 ## [0.1.0] - 2026-03-19
 
 ### Added
+
 - Shared ESLint flat config (`@fozy-labs/js-configs/eslint`) — `@eslint/js` recommended, `typescript-eslint` strict, 6 custom rule overrides (`no-explicit-any` off, `no-non-null-assertion` off, `no-extraneous-class` off, `no-dynamic-delete` off, `no-invalid-void-type` off, `no-unused-vars` with `^_` patterns), `projectService: true`, `eslint-config-prettier`
 - Shared Prettier config (`@fozy-labs/js-configs/prettier`) — `tabWidth: 4`, `printWidth: 120`, import sorting via `@ianvs/prettier-plugin-sort-imports` (builtins → third-party → `@/` alias → relative)
 - Shared TypeScript base config (`@fozy-labs/js-configs/typescript`) — 13 `compilerOptions`: `target: ESNext`, `module: ESNext`, `lib: [DOM, ESNext]`, `strict: true`, `esModuleInterop: true`, `skipLibCheck: true`, `forceConsistentCasingInFileNames: true`, `moduleResolution: bundler`, `resolveJsonModule: true`, `isolatedModules: true`, `noEmitOnError: true`, `declaration: true`, `jsx: react-jsx`
 - Shared TypeScript test config (`@fozy-labs/js-configs/typescript/test`) — `types: ["vitest/globals"]`, `noEmit: true`
 - Shared Vitest config (`@fozy-labs/js-configs/vitest`) — `globals: true`, `environment: "jsdom"`, `setupFiles: ["src/__tests__/setup.ts"]`, `test.include` for `.test.ts`/`.test.tsx`, `coverage.provider: "v8"` with 80% thresholds, `coverage.exclude` for test/index/type files, `pool: "forks"`
 - CLI tool (`js-configs init [--force]`) — generates `.editorconfig`, `.gitignore`, `.prettierignore` from canonical templates; scaffolds 10 npm scripts (`build`, `build:watch`, `ts-check`, `test`, `test:watch`, `test:coverage`, `lint`, `lint:fix`, `format`, `format:check`)
-- Migration guide (`MIGRATION.md`) — step-by-step migration for ESLint, Prettier, TypeScript, Vitest, CLI with before/after diffs and path resolution warnings
 
 ### Design Decisions
-- ESLint config exported as plain `Linter.Config[]` array (ADR-1)
-- `coverage.include` excluded — consumer-specific (ADR-2)
-- `include`/`exclude` excluded from tsconfigs — overwrite semantics (ADR-3)
-- `tsconfigRootDir` excluded from ESLint config — consumer-side (ADR-4)
-- `resolve.alias` excluded from Vitest config — path resolution (ADR-5)
-- `.tsx` patterns included unconditionally (ADR-6)
-- Tiered semver: additions=minor, changes/removals=major (ADR-7)
-- Peer dependency ranges: `^major.0.0` (ADR-8)
+
+- The ESLint config is exported as a plain `Linter.Config[]` array, so it works with `tseslint.config()`, `defineConfig()` or a raw array.
+- Path-dependent settings are left to the consumer because they would resolve relative to `node_modules` (see "What's NOT in the Shared Config" in the README):
+  - `tsconfigRootDir` is not set in the ESLint config.
+  - `resolve.alias` is not set in the Vitest config.
+  - `include`/`exclude` are not set in the tsconfigs because `extends` overwrites these arrays instead of merging them.
+- `coverage.include` is not set in the Vitest config because it is project-specific.
+- `.tsx` patterns are included unconditionally in the ESLint and Vitest file globs. They have no effect in projects without TSX files.
+- Semver policy: additions are minor, changes and removals are major (see "Semver Policy" in the README).
+- Peer dependency ranges use `^major.0.0`.
+
+[Unreleased]: https://github.com/fozy-labs/js-configs/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/fozy-labs/js-configs/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/fozy-labs/js-configs/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/fozy-labs/js-configs/compare/56f5adb...v0.1.1
+[0.1.0]: https://github.com/fozy-labs/js-configs/tree/56f5adb
