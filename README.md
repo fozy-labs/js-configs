@@ -80,6 +80,8 @@ export default [
 - `printWidth: 120`
 - Import sorting via `@ianvs/prettier-plugin-sort-imports` with grouped import order (builtins → third-party → `@/` alias → relative)
 
+The shared config resolves the import-sorting plugin to an absolute path from its own dependencies. pnpm consumers do not need a `publicHoistPattern` entry or a direct dependency for this plugin.
+
 ### Zero-config (recommended)
 
 Add to `package.json`:
@@ -98,6 +100,18 @@ import sharedConfig from "@fozy-labs/js-configs/prettier";
 
 export default {
   ...sharedConfig,
+};
+```
+
+To add another plugin, install it in your project and append it to `sharedConfig.plugins` so import sorting stays enabled:
+
+```js
+// prettier.config.mjs
+import sharedConfig from "@fozy-labs/js-configs/prettier";
+
+export default {
+  ...sharedConfig,
+  plugins: [...sharedConfig.plugins, "prettier-plugin-tailwindcss"],
 };
 ```
 

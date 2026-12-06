@@ -20,7 +20,7 @@
         },
         "./prettier": {
             "import": "./dist/prettier/index.js",
-            "require": "./dist/prettier/config.json",
+            "require": "./dist/prettier/config.cjs",
             "types": "./dist/prettier/index.d.ts"
         },
         "./typescript": "./typescript/tsconfig.base.json",

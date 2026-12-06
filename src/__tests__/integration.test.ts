@@ -115,7 +115,7 @@ describe("Prettier integration", () => {
     });
 
     // T23: Import sorting works (plugin resolution)
-    it("sorts imports correctly via plugin", async () => {
+    it("sorts imports when the shared config is spread with an override", async () => {
         const input = readFileSync(
             resolve(prettierFixture, "unsorted-imports.ts"),
             "utf-8",
@@ -123,11 +123,12 @@ describe("Prettier integration", () => {
         const output = await prettier.format(input, {
             ...prettierConfig,
             parser: "typescript",
+            singleQuote: true,
         });
         const lines = output.split("\n").filter((l) => l.startsWith("import"));
         // node:fs should come before express (builtin before third-party)
-        const fsIndex = lines.findIndex((l) => l.includes("node:fs"));
-        const expressIndex = lines.findIndex((l) => l.includes("express"));
+        const fsIndex = lines.findIndex((l) => l.includes("'node:fs'"));
+        const expressIndex = lines.findIndex((l) => l.includes("'express'"));
         expect(fsIndex).not.toBe(-1);
         expect(expressIndex).not.toBe(-1);
         expect(fsIndex).toBeLessThan(expressIndex);

@@ -1,3 +1,5 @@
+import { isAbsolute } from "node:path";
+
 import eslintConfig from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
 import vitestConfig from "../vitest/index.js";
@@ -19,7 +21,14 @@ describe("Config snapshots", () => {
 
     // T16: Prettier config snapshot
     it("prettier config matches snapshot", () => {
-        expect(prettierConfig).toMatchSnapshot();
+        expect({
+            ...prettierConfig,
+            plugins: prettierConfig.plugins.map((plugin) =>
+                typeof plugin === "string" && isAbsolute(plugin)
+                    ? "<resolved plugin path>"
+                    : plugin,
+            ),
+        }).toMatchSnapshot();
     });
 
     // T17: Vitest config snapshot
