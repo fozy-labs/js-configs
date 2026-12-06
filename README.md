@@ -39,7 +39,7 @@ npx js-configs init          # generates .editorconfig, .gitignore, .prettierign
 
 ## ESLint
 
-Import the shared config and spread it into your flat config array. The shared config exports a plain `Linter.Config[]` array (ADR-1), so it works with any wrapper — `tseslint.config()`, `defineConfig()`, or raw array.
+Import the shared config and spread it into your flat config array. The shared config exports a plain `Linter.Config[]` array, so it works with any wrapper — `tseslint.config()`, `defineConfig()`, or raw array.
 
 **What's included:**
 
@@ -50,7 +50,7 @@ Import the shared config and spread it into your flat config array. The shared c
 - `projectService: true` for typed linting
 - `eslint-config-prettier` compatibility layer
 
-**Consumer must add** `tsconfigRootDir: import.meta.dirname` (ADR-4):
+**Consumer must add** `tsconfigRootDir: import.meta.dirname` (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)):
 
 ```ts
 // eslint.config.ts
@@ -105,7 +105,7 @@ export default {
 
 `target: ESNext`, `module: ESNext`, `lib: [DOM, ESNext]`, `strict: true`, `esModuleInterop: true`, `skipLibCheck: true`, `forceConsistentCasingInFileNames: true`, `moduleResolution: bundler`, `resolveJsonModule: true`, `isolatedModules: true`, `noEmitOnError: true`, `declaration: true`, `jsx: react-jsx`
 
-**Consumer must add**: `outDir`, `baseUrl`, `paths`, `include`, `exclude` — these are path-relative fields excluded by design (ADR-3).
+**Consumer must add**: `outDir`, `baseUrl`, `paths`, `include`, `exclude` — these are path-relative fields excluded by design (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)).
 
 ### tsconfig.json
 
@@ -148,7 +148,7 @@ Uses `mergeConfig` for deep merge composition — Vitest has no native `extends`
 - `coverage.exclude`: test files, index files, type files
 - `pool: "forks"`
 
-**Consumer must add**: `resolve.alias` (ADR-5) and `coverage.include` (ADR-2).
+**Consumer must add**: `resolve.alias` and `coverage.include` (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)).
 
 ```ts
 // vitest.config.ts
@@ -271,13 +271,13 @@ export default {
 
 These values are intentionally excluded. Including them would cause silent failures due to path resolution from inside `node_modules`.
 
-| Setting | Reason | Reference |
-|---------|--------|-----------|
-| `tsconfigRootDir` | `import.meta.dirname` resolves to the package's directory inside `node_modules`, not the consumer's project root | ADR-4 |
-| `resolve.alias` | Vitest/Vite resolves alias paths relative to the config file location — would resolve to `node_modules/@fozy-labs/js-configs/src/` | ADR-5 |
-| `coverage.include` | Entirely project-specific (`src/common/**` vs `src/core/**`) — no shared default is meaningful | ADR-2 |
-| `paths` / `baseUrl` / `outDir` | TypeScript resolves these relative to the tsconfig file — would resolve incorrectly from `node_modules` | ADR-3 |
-| `include` / `exclude` | TypeScript `extends` **overwrites** (not merges) these arrays — consumer values would silently disappear | ADR-3 |
+| Setting | Reason |
+|---------|--------|
+| `tsconfigRootDir` | `import.meta.dirname` resolves to the package's directory inside `node_modules`, not the consumer's project root |
+| `resolve.alias` | Vitest/Vite resolves alias paths relative to the config file location — would resolve to `node_modules/@fozy-labs/js-configs/src/` |
+| `coverage.include` | Entirely project-specific (`src/common/**` vs `src/core/**`) — no shared default is meaningful |
+| `paths` / `baseUrl` / `outDir` | TypeScript resolves these relative to the tsconfig file — would resolve incorrectly from `node_modules` |
+| `include` / `exclude` | TypeScript `extends` **overwrites** (not merges) these arrays — consumer values would silently disappear |
 
 ## Consumer-Side Dependencies
 

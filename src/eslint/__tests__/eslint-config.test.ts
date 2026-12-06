@@ -44,7 +44,7 @@ describe("ESLint shared config", () => {
         expect(hasProjectService).toBe(true);
     });
 
-    // T4: No tsconfigRootDir anywhere (ADR-4)
+    // T4: No tsconfigRootDir anywhere
     it("does not contain tsconfigRootDir in any config object", () => {
         const hasRootDir = (obj: unknown, seen = new WeakSet()): boolean => {
             if (obj === null || typeof obj !== "object") return false;

@@ -21,12 +21,12 @@ describe("Vitest shared config", () => {
         expect(config.test.coverage.thresholds.lines).toBe(80);
     });
 
-    // T9: No resolve.alias (ADR-5)
+    // T9: No resolve.alias
     it("does not contain resolve.alias", () => {
         expect("resolve" in config).toBe(false);
     });
 
-    // T10: No coverage.include (ADR-2)
+    // T10: No coverage.include
     it("does not contain coverage.include", () => {
         expect("include" in config.test.coverage).toBe(false);
     });
