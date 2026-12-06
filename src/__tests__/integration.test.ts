@@ -1,6 +1,7 @@
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { ESLint } from "eslint";
 import * as prettier from "prettier";
@@ -215,38 +216,34 @@ describe("Prettier integration", () => {
 
 describe("TypeScript integration", () => {
     const tsFixture = resolve(FIXTURES, "ts-project");
+    const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
+
+    function runTsc(...args: string[]) {
+        return spawnSync(process.execPath, [tsc, "--noEmit", ...args], {
+            encoding: "utf-8",
+        });
+    }
 
     // T24: Valid project compiles
     it("compiles valid project with shared tsconfig", () => {
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit -p ${resolve(tsFixture, "tsconfig.json")}`,
-                {
-                    cwd: process.cwd(),
-                    stdio: "pipe",
-                },
-            );
-        }).not.toThrow();
+        const result = runTsc("-p", resolve(tsFixture, "tsconfig.json"));
+        expect(result.status, result.stdout || result.stderr).toBe(0);
     });
 
     // T25: Strict mode catches violations
     it("strict mode catches implicit any", () => {
-        // strict-violation.ts has implicit any — tsc --strict should fail
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit --strict ${resolve(tsFixture, "src/strict-violation.ts")}`,
-                { cwd: process.cwd(), stdio: "pipe" },
-            );
-        }).toThrow();
+        const result = runTsc(
+            "--ignoreConfig",
+            "--strict",
+            resolve(tsFixture, "src/strict-violation.ts"),
+        );
+        expect(result.status).not.toBe(0);
+        expect(result.stdout).toContain("error TS7006");
     });
 
     // T26: Test tsconfig with vitest globals compiles
     it("test tsconfig recognizes vitest globals", () => {
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit -p ${resolve(tsFixture, "tsconfig.test.json")}`,
-                { cwd: process.cwd(), stdio: "pipe" },
-            );
-        }).not.toThrow();
+        const result = runTsc("-p", resolve(tsFixture, "tsconfig.test.json"));
+        expect(result.status, result.stdout || result.stderr).toBe(0);
     });
 });

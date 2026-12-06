@@ -1,25 +1,7 @@
+import config from "./config.json" with { type: "json" };
+
 import type { Config } from "prettier";
 
-const config: Config = {
-    tabWidth: 4,
-    printWidth: 120,
-    plugins: ["@ianvs/prettier-plugin-sort-imports"],
-    importOrder: [
-        "<BUILTIN_MODULES>",
-        "",
-        "<THIRD_PARTY_MODULES>",
-        "",
-        "^@/(.*)$",
-        "",
-        "^\\.\\./(.*)",
-        "",
-        "^\\./(.*)$",
-    ],
-    importOrderParserPlugins: [
-        "typescript",
-        "jsx",
-        '["decorators", { "decoratorsBeforeExport": true }]',
-    ],
-};
+const prettierConfig: Config = config;
 
-export default config;
+export default prettierConfig;

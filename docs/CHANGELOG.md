@@ -9,8 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the shared ESLint config now requires ESLint 10 (`@eslint/js` 10); the `eslint` peer range is `^10.0.0`. Its recommended preset adds `no-unassigned-vars`, `no-useless-assignment` and `preserve-caught-error` as errors, which can report new problems in consumer code. ESLint 10 only loads flat config and looks it up relative to each linted file.
+- **Breaking:** `engines.node` is now `^22.13.0 || >=24.0.0` (required by ESLint 10).
+- Updated `typescript-eslint` to 8.74, `eslint-config-prettier` to 10.1.9 and `@ianvs/prettier-plugin-sort-imports` to 4.7.1.
 - `LICENSE`: the copyright holder is now Vladimir Panev (previously fozy-labs).
 - Development: `npm test` now type-checks the test sources (`tsc --project tsconfig.test.json`) before running Vitest. The separate `ts-check:tests` script was removed.
+
+### Added
+
+- Support for TypeScript 6 and Vitest 5 alongside TypeScript 5 and Vitest 4 (peer ranges `^5.0.0 || ^6.0.0` and `^4.0.0 || ^5.0.0`). The shared TypeScript configs are unchanged; the README describes project-level migration steps (`baseUrl` removal, explicit `rootDir` and `types`).
+- Development toolchain: TypeScript 6, Vitest 5, jsdom 31, ESLint 10.
+
+### Fixed
+
+- The shared Prettier config can now be loaded from `package.json` (`"prettier": "@fozy-labs/js-configs/prettier"`) by Prettier 3.0, which resolves configs through CommonJS (new `require` export condition).
 
 ### Removed
 
