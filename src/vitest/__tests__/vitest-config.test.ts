@@ -1,33 +1,48 @@
-import config from "../index.js";
+import { defineConfig, mergeConfig } from "vitest/config";
 
-describe("Vitest shared config", () => {
-    // T7: Plain object with test key
-    it("exports a plain object with test key", () => {
-        expect(typeof config).toBe("object");
-        expect(config).not.toBeNull();
-        expect("test" in config).toBe(true);
-        expect(typeof config.test).toBe("object");
+import config, { dom, node } from "../index.js";
+
+describe("Vitest presets", () => {
+    it("exports Node and jsdom configs, with jsdom as the default", () => {
+        expect(config).toBe(dom);
+        expect(node.test.environment).toBe("node");
+        expect(dom).toEqual({
+            ...node,
+            test: { ...node.test, environment: "jsdom" },
+        });
+        expect(defineConfig(node)).toBe(node);
+        expect(defineConfig(dom)).toBe(dom);
     });
 
-    // T8: Core test settings
-    it("has correct core test settings", () => {
-        expect(config.test.globals).toBe(true);
-        expect(config.test.environment).toBe("jsdom");
-        expect(config.test.pool).toBe("forks");
-        expect(config.test.coverage.provider).toBe("v8");
-        expect(config.test.coverage.thresholds.statements).toBe(80);
-        expect(config.test.coverage.thresholds.branches).toBe(80);
-        expect(config.test.coverage.thresholds.functions).toBe(80);
-        expect(config.test.coverage.thresholds.lines).toBe(80);
+    it("leaves setup, test discovery and coverage scope to the consumer", () => {
+        expect(node.test).not.toHaveProperty("setupFiles");
+        expect(node.test).not.toHaveProperty("include");
+        expect(node.test.coverage).not.toHaveProperty("include");
+        expect(node.resolve).toEqual({ tsconfigPaths: true });
     });
 
-    // T9: No resolve.alias
-    it("does not contain resolve.alias", () => {
-        expect("resolve" in config).toBe(false);
-    });
+    it("composes with project test patterns and appends coverage exclusions", () => {
+        const test = {
+            setupFiles: ["test/setup.ts"],
+            include: ["test/**/*.test.ts"],
+            coverage: { include: ["src/**"], exclude: ["src/generated/**"] },
+        };
+        const merged = mergeConfig(node, defineConfig({ test }));
 
-    // T10: No coverage.include
-    it("does not contain coverage.include", () => {
-        expect("include" in config.test.coverage).toBe(false);
+        expect(merged.test).toMatchObject({
+            ...test,
+            coverage: {
+                ...test.coverage,
+                exclude: [
+                    ...node.test.coverage.exclude,
+                    ...test.coverage.exclude,
+                ],
+            },
+        });
+        expect(node.test.coverage.exclude).not.toContain("src/generated/**");
+        expect(
+            mergeConfig(node, { test: { coverage: { exclude: [] } } }).test
+                .coverage.exclude,
+        ).toEqual(node.test.coverage.exclude);
     });
 });

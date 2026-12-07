@@ -2,7 +2,7 @@ import { isAbsolute } from "node:path";
 
 import { configs } from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
-import vitestConfig from "../vitest/index.js";
+import { node as vitestNode } from "../vitest/index.js";
 import { editorconfigTemplate } from "../cli/templates/editorconfig.js";
 import { gitignoreTemplate } from "../cli/templates/gitignore.js";
 import { prettierignoreTemplate } from "../cli/templates/prettierignore.js";
@@ -36,7 +36,7 @@ describe("Config snapshots", () => {
 
     // T17: Vitest config snapshot
     it("vitest config matches snapshot", () => {
-        expect(vitestConfig).toMatchSnapshot();
+        expect(vitestNode).toMatchSnapshot();
     });
 
     // T18: CLI templates snapshot
