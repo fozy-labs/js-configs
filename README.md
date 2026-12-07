@@ -93,6 +93,42 @@ export default [
 
 Both rules check literal specifiers in imports, re-exports, dynamic `import()`, and CommonJS `require()`. They classify alias and relative paths under `srcDir`; other aliases and computed specifiers are outside their scope. The base config's test ignores still apply. For broader project-structure checks, see [Steiger](https://github.com/feature-sliced/steiger), the standalone FSD linter.
 
+### React
+
+```ts
+// eslint.config.ts
+import sharedConfig from "@fozy-labs/js-configs/eslint";
+import react from "@fozy-labs/js-configs/eslint/react";
+
+export default [
+  ...sharedConfig,
+  ...react,
+  { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
+];
+```
+
+Spread `...fsd()` as well if your React project uses FSD. The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX and JS/TS under `src/`. It checks hook order and effect dependencies and includes the recommended React Compiler rules (such as purity, immutability, and refs) without requiring the compiler. `react-refresh/only-export-components` uses the Vite preset for JSX/TSX, allowing compatible constant exports and compound components. Both plugins are installed with the package.
+
+`eslint-plugin-react` and `eslint-plugin-jsx-a11y` are omitted because their current peer ranges do not include ESLint 10.
+
+For TanStack Router file routes handled by its Vite HMR plugin, append a route-specific override:
+
+```ts
+{
+  files: ["src/**/*.route.tsx"],
+  rules: {
+    "react-refresh/only-export-components": [
+      "error",
+      {
+        allowConstantExport: true,
+        allowCompoundComponents: true,
+        extraHOCs: ["createFileRoute", "createRootRoute"],
+      },
+    ],
+  },
+}
+```
+
 ## Prettier
 
 **What's included:**

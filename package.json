@@ -22,6 +22,10 @@
             "import": "./dist/eslint/fsd.js",
             "types": "./dist/eslint/fsd.d.ts"
         },
+        "./eslint/react": {
+            "import": "./dist/eslint/react.js",
+            "types": "./dist/eslint/react.d.ts"
+        },
         "./prettier": {
             "import": "./dist/prettier/index.js",
             "require": "./dist/prettier/config.cjs",
@@ -60,9 +64,11 @@
     },
     "dependencies": {
         "@eslint/js": "^10.0.1",
-        "typescript-eslint": "^8.74.0",
+        "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
         "eslint-config-prettier": "^10.1.9",
-        "@ianvs/prettier-plugin-sort-imports": "^4.7.1"
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "eslint-plugin-react-refresh": "^0.5.8",
+        "typescript-eslint": "^8.74.0"
     },
     "peerDependencies": {
         "eslint": "^10.0.0",
