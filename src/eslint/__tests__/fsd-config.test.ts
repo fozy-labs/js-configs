@@ -1,8 +1,9 @@
 import { resolve } from "node:path";
 
 import { ESLint } from "eslint";
+import { defineConfig } from "eslint/config";
 
-import { defineConfig } from "../index.js";
+import { configs } from "../index.js";
 
 import type { Linter } from "eslint";
 
@@ -13,7 +14,10 @@ const cwd = resolve(
 const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
-    overrideConfig: defineConfig({ rootDir: cwd, fsd: true }),
+    overrideConfig: defineConfig(
+        { extends: [configs.base, configs.fsd] },
+        { languageOptions: { parserOptions: { tsconfigRootDir: cwd } } },
+    ),
 });
 
 function violation(rule: string, message: string, line: number) {
@@ -109,7 +113,7 @@ describe("FSD ESLint config", () => {
             cwd,
             overrideConfigFile: true,
             overrideConfig: defineConfig(
-                { rootDir: cwd, fsd: true },
+                { extends: [configs.base, configs.fsd] },
                 {
                     languageOptions: {
                         sourceType: "commonjs",
@@ -128,31 +132,31 @@ describe("FSD ESLint config", () => {
         ]);
     });
 
-    it("resolves a relative source root from rootDir and supports a custom alias", async () => {
-        const lint = new ESLint({
-            cwd: resolve(cwd, ".."),
-            overrideConfigFile: true,
-            overrideConfig: defineConfig(
-                {
-                    rootDir: resolve(cwd, "src"),
-                    fsd: { srcDir: ".", alias: "~/src" },
-                },
-                {
-                    languageOptions: {
-                        parserOptions: { projectService: false },
-                    },
-                },
-            ),
-        });
-        const [result] = await lint.lintText(
-            'import "~/src/entities/user/model/store";\nimport "@other/package";',
-            { filePath: "fsd-project/src/features/sign-in/main.js" },
-        );
+    it.each(["fsd-project/src", resolve(cwd, "src")])(
+        "supports settings.fsd.srcDir = %s without an inferred root",
+        async (srcDir) => {
+            const lint = new ESLint({
+                cwd: resolve(cwd, ".."),
+                overrideConfigFile: true,
+                overrideConfig: defineConfig(
+                    { extends: [configs.fsd] },
+                    { settings: { fsd: { srcDir, alias: "~/src/" } } },
+                ),
+            });
+            const [result] = await lint.lintText(
+                'import "~/src/entities/user/model/store";\nimport "@other/package";',
+                { filePath: "fsd-project/src/features/sign-in/main.js" },
+            );
 
-        expect(diagnostics(result.messages)).toEqual([
-            deep(1, "~/src/entities/user/model/store", "~/src/entities/user"),
-        ]);
-    });
+            expect(diagnostics(result.messages)).toEqual([
+                deep(
+                    1,
+                    "~/src/entities/user/model/store",
+                    "~/src/entities/user",
+                ),
+            ]);
+        },
+    );
 
     it("respects the shared test ignores", async () => {
         expect(

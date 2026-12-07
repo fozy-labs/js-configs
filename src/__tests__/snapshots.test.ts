@@ -1,37 +1,24 @@
 import { isAbsolute } from "node:path";
 
-import { defineConfig } from "../eslint/index.js";
+import { configs } from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
 import vitestConfig from "../vitest/index.js";
 import { editorconfigTemplate } from "../cli/templates/editorconfig.js";
 import { gitignoreTemplate } from "../cli/templates/gitignore.js";
 import { prettierignoreTemplate } from "../cli/templates/prettierignore.js";
 
-import type { Linter } from "eslint";
-
 describe("Config snapshots", () => {
     // T15: ESLint config snapshot (serializable subset)
     it("eslint config matches snapshot", () => {
-        const rootDir = import.meta.dirname;
-        const serializable = defineConfig({ rootDir }).map((c) => {
-            const parserOptions = c.languageOptions?.parserOptions as
-                Linter.ParserOptions | undefined;
-            return {
-                ...(c.name ? { name: c.name } : {}),
-                ...(c.rules ? { rules: c.rules } : {}),
-                ...(c.ignores ? { ignores: c.ignores } : {}),
-                ...(c.files ? { files: c.files } : {}),
-                ...(parserOptions && {
-                    parserOptions: {
-                        ...parserOptions,
-                        tsconfigRootDir:
-                            parserOptions.tsconfigRootDir === rootDir
-                                ? "<config root>"
-                                : parserOptions.tsconfigRootDir,
-                    },
-                }),
-            };
-        });
+        const serializable = configs.base.map((c) => ({
+            ...(c.name ? { name: c.name } : {}),
+            ...(c.rules ? { rules: c.rules } : {}),
+            ...(c.ignores ? { ignores: c.ignores } : {}),
+            ...(c.files ? { files: c.files } : {}),
+            ...(c.languageOptions?.parserOptions
+                ? { parserOptions: c.languageOptions.parserOptions }
+                : {}),
+        }));
         expect(serializable).toMatchSnapshot();
     });
 

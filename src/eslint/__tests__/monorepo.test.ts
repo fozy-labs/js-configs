@@ -8,11 +8,11 @@ describe("ESLint 10 monorepo config discovery", () => {
         "../../__tests__/fixtures/monorepo",
     );
 
-    it("uses each package's config directory for FSD and TypeScript project service", async () => {
+    it("uses each package's config directory and merges FSD settings", async () => {
         const eslint = new ESLint({ cwd });
         const paths = [
             "packages/a/src/features/profile/model/probe.ts",
-            "packages/b/src/features/profile/model/probe.ts",
+            "packages/b/client/src/features/profile/model/probe.ts",
         ];
         const [a, b] = await eslint.lintFiles(paths);
 
@@ -24,18 +24,28 @@ describe("ESLint 10 monorepo config discovery", () => {
         expect(b.filePath).toBe(resolve(cwd, paths[1]));
         expect(b.messages.map(({ ruleId }) => ruleId)).toEqual([
             "fsd/public-api",
+            "fsd/public-api",
             "@typescript-eslint/await-thenable",
         ]);
+        expect(b.messages[0].message).toContain(
+            'public API at "~/entities/user"',
+        );
 
         for (const [file, project] of [
             [a, "a"],
             [b, "b"],
         ] as const) {
             const config = await eslint.calculateConfigForFile(file.filePath);
+            const rootDir = resolve(cwd, "packages", project);
             expect(config?.languageOptions?.parserOptions).toMatchObject({
                 projectService: true,
-                tsconfigRootDir: resolve(cwd, "packages", project),
+                tsconfigRootDir: rootDir,
             });
+            expect(config?.settings?.fsd).toEqual(
+                project === "a"
+                    ? { rootDir }
+                    : { rootDir, srcDir: "client/src", alias: "~" },
+            );
         }
     });
 });

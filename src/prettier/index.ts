@@ -11,39 +11,17 @@ import type { Config } from "prettier";
 
 export type PrettierConfig = Config & PluginConfig;
 
-export interface PrettierConfigOptions {
-    fsd?: boolean;
-}
-
 const require = createRequire(import.meta.url);
-const baseConfig = {
+export const base: PrettierConfig & { plugins: string[] } = {
     ...options,
     importOrderParserPlugins:
         options.importOrderParserPlugins as ImportOrderParserPlugin[],
     plugins: options.plugins.map((plugin) => require.resolve(plugin)),
-} satisfies PrettierConfig;
-const config: PrettierConfig & { plugins: string[] } = baseConfig;
+};
 
-export default config;
+export const fsd: typeof base = {
+    ...base,
+    importOrder: fsdImportOrder,
+};
 
-export function defineConfig(
-    { fsd }: PrettierConfigOptions = {},
-    ...overrides: PrettierConfig[]
-): PrettierConfig {
-    const plugins: NonNullable<PrettierConfig["plugins"]> = [
-        ...baseConfig.plugins,
-    ];
-    const result: PrettierConfig = {
-        ...baseConfig,
-        importOrder: [...(fsd ? fsdImportOrder : baseConfig.importOrder)],
-        importOrderParserPlugins: [...baseConfig.importOrderParserPlugins],
-        plugins,
-    };
-
-    for (const { plugins: extraPlugins = [], ...override } of overrides) {
-        Object.assign(result, override);
-        plugins.push(...extraPlugins);
-    }
-
-    return result;
-}
+export default base;

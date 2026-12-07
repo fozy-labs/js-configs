@@ -1,6 +1,8 @@
-import { defineConfig } from "../../../../../eslint/index.js";
+import { defineConfig } from "eslint/config";
 
-export default defineConfig({ fsd: true }, {
+import fozy from "../../../../../eslint/index.js";
+
+export default defineConfig({ extends: [fozy.configs.base, fozy.configs.fsd] }, {
     rules: {
         "@typescript-eslint/no-floating-promises": "error",
         "@typescript-eslint/await-thenable": "error",

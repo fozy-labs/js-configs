@@ -4,12 +4,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ESLint } from "eslint";
+import { defineConfig } from "eslint/config";
 import * as prettier from "prettier";
 
-import { defineConfig } from "../eslint/index.js";
-import prettierConfig, {
-    defineConfig as definePrettierConfig,
-} from "../prettier/index.js";
+import fozy from "../eslint/index.js";
+import prettierConfig, { fsd as prettierFsd } from "../prettier/index.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
@@ -18,7 +17,14 @@ describe("ESLint integration", () => {
     const eslint = new ESLint({
         cwd: eslintFixture,
         overrideConfigFile: true,
-        overrideConfig: defineConfig({ rootDir: eslintFixture }),
+        overrideConfig: defineConfig(
+            { extends: [fozy.configs.base] },
+            {
+                languageOptions: {
+                    parserOptions: { tsconfigRootDir: eslintFixture },
+                },
+            },
+        ),
     });
 
     // T19: Valid file — no errors
@@ -58,10 +64,10 @@ describe("Prettier integration", () => {
             resolve(prettierFixture, "fsd-imports.ts"),
             "utf-8",
         );
-        const output = await prettier.format(
-            input,
-            definePrettierConfig({ fsd: true }, { parser: "typescript" }),
-        );
+        const output = await prettier.format(input, {
+            ...prettierFsd,
+            parser: "typescript",
+        });
 
         expect(output).toBe(`import fs from "node:fs";
 

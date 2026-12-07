@@ -14,16 +14,17 @@ The shared ESLint config requires ESLint 10 and Node.js `^22.13.0 || >=24.0.0`. 
 
 ```ts
 // eslint.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig();
+export default defineConfig({ extends: [fozy.configs.base] });
 ```
 
 ```ts
 // prettier.config.ts (Prettier >=3.5, Node.js >=22.18 with type stripping enabled)
-import { defineConfig } from "@fozy-labs/js-configs/prettier";
+import { base } from "@fozy-labs/js-configs/prettier";
 
-export default defineConfig();
+export default base;
 ```
 
 ```jsonc
@@ -44,7 +45,7 @@ npx js-configs init          # generates .editorconfig, .gitignore, .prettierign
 
 ## ESLint
 
-`defineConfig(options?: ESLintConfigOptions, ...extraConfigs: Linter.Config[])` returns a flat config array. Call `defineConfig()` for the base library config, or opt in to React, Feature-Sliced Design, or both.
+Use `defineConfig` from `eslint/config` with the presets in `fozy.configs`. For a library, extend `fozy.configs.base`; add `fozy.configs.react`, `fozy.configs.fsd`, or both as needed.
 
 **What's included:**
 
@@ -55,38 +56,50 @@ npx js-configs init          # generates .editorconfig, .gitignore, .prettierign
 - `projectService: true` for typed linting
 - `eslint-config-prettier` compatibility layer
 
+`eslint-config-prettier` is last in `base`. The React and FSD presets do not enable conflicting formatting rules. As with other ESLint flat configs, your later config objects can override earlier settings and rules.
+
 ### Monorepos and custom config filenames
 
-With ESLint 10, each package can have its own `eslint.config.*`. You can run ESLint from the workspace root: ESLint finds each linted file's config, and `defineConfig()` uses that config's directory for the TypeScript project service and the default FSD source directory.
+With ESLint 10, each package can have its own `eslint.config.*`. Run ESLint from the workspace root without configuring paths: ESLint finds each linted file's config, and the presets infer that config file's directory when accessed. They use it for the TypeScript project service and the default FSD source directory (`src/`).
 
-For a custom filename (such as `eslint --config custom.mjs`), pass the root explicitly:
+For a custom filename (such as `eslint --config custom.mjs`), set `tsconfigRootDir` and, if using FSD, an absolute `settings.fsd.srcDir` explicitly:
 
 ```js
 // custom.mjs
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { resolve } from "node:path";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ rootDir: import.meta.dirname });
+export default defineConfig(
+  { extends: [fozy.configs.base, fozy.configs.fsd] },
+  {
+    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
+    settings: { fsd: { srcDir: resolve(import.meta.dirname, "src") } },
+  },
+);
 ```
 
-### Migrating from the default export
+### Migrating from 0.1.x
 
 ```diff
 -import sharedConfig from "@fozy-labs/js-configs/eslint";
 -export default [...sharedConfig, { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } }];
-+import { defineConfig } from "@fozy-labs/js-configs/eslint";
-+export default defineConfig();
++import { defineConfig } from "eslint/config";
++import fozy from "@fozy-labs/js-configs/eslint";
++export default defineConfig({ extends: [fozy.configs.base] });
 ```
 
 ### Feature-Sliced Design
 
 ```ts
 // eslint.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ fsd: true });
+export default defineConfig({ extends: [fozy.configs.base, fozy.configs.fsd] });
 ```
 
-`fsd: true` uses the project's `src/` directory and the `@/` alias. For a different layout, pass `FsdOptions`, for example `defineConfig({ fsd: { srcDir: "client", alias: "~" } })`. A relative `srcDir` is resolved from the project root. Configure the same alias in TypeScript or your bundler.
+FSD defaults to `src/` and the `@/` alias. For a different layout, append a flat config object such as `{ settings: { fsd: { srcDir: "app/src", alias: "~" } } }`. The `FsdSettings` type is exported from `@fozy-labs/js-configs/eslint`. ESLint merges these settings with the inferred config directory. An absolute `srcDir` is used directly; a relative path is resolved from the inferred config directory or, if unavailable, ESLint's working directory. Configure the same alias in TypeScript or your bundler.
 
 - `fsd/layer-boundaries`: imports may go down `app` → `pages` → `widgets` → `features` → `entities` → `shared`. Each folder directly under `pages`, `widgets`, `features`, or `entities` is a slice. Imports within a slice are allowed, and `app` and `shared` allow imports between their own segments. Cross-slice imports on the same layer are forbidden, including `@x`.
 - `fsd/public-api`: from outside a slice or the Shared layer, use the slice or segment's `index` entry. For example, `@/entities/user` and `../../shared/ui/index` are allowed; `@/entities/user/model/store` is rejected. `shared/ui` and `shared/lib` may also expose an `index` per component or library, such as `@/shared/ui/button`.
@@ -97,12 +110,13 @@ Both rules check literal specifiers in imports (including TypeScript import form
 
 ```ts
 // eslint.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ react: true });
+export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react] });
 ```
 
-Use `export default defineConfig({ react: true, fsd: true });` for a React app that uses FSD.
+For a React app that uses FSD, use `extends: [fozy.configs.base, fozy.configs.react, fozy.configs.fsd]`.
 
 The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX and JS/TS under `src/`. It checks hook order and effect dependencies and includes the recommended React Compiler rules (such as purity, immutability, and refs) without requiring the compiler. `react-refresh/only-export-components` uses the Vite preset for JSX/TSX, allowing compatible constant exports and compound components. Both plugins are installed with the package.
 
@@ -111,9 +125,10 @@ The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX 
 For TanStack Router file routes handled by its Vite HMR plugin, append a route-specific override:
 
 ```ts
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ react: true, fsd: true }, {
+export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react, fozy.configs.fsd] }, {
   files: ["src/**/*.route.tsx"],
   rules: {
     "react-refresh/only-export-components": [
@@ -142,9 +157,9 @@ The shared config resolves the import-sorting plugin to an absolute path from it
 
 ```ts
 // prettier.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/prettier";
+import { base } from "@fozy-labs/js-configs/prettier";
 
-export default defineConfig();
+export default base;
 ```
 
 For `prettier.config.ts`, use Prettier 3.5 or later and Node.js 22.18 or later with type stripping enabled. For older setups supported by the package, use the same code in `prettier.config.mjs`, or in `prettier.config.js` with `"type": "module"`. The package's Prettier peer range remains `^3.0.0`.
@@ -153,9 +168,9 @@ For `prettier.config.ts`, use Prettier 3.5 or later and Node.js 22.18 or later w
 
 ```ts
 // prettier.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/prettier";
+import { fsd } from "@fozy-labs/js-configs/prettier";
 
-export default defineConfig({ fsd: true });
+export default fsd;
 ```
 
 FSD changes only `importOrder`: builtins → third-party → FSD aliases → parent-relative → sibling-relative. The `@/` layers are sorted top-down (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) in a single block to keep import lists compact.
@@ -164,15 +179,17 @@ FSD changes only `importOrder`: builtins → third-party → FSD aliases → par
 
 ```ts
 // prettier.config.ts
-import { defineConfig } from "@fozy-labs/js-configs/prettier";
+import type { Config } from "prettier";
+import { fsd } from "@fozy-labs/js-configs/prettier";
 
-export default defineConfig(
-  { fsd: true },
-  { printWidth: 100, plugins: ["prettier-plugin-tailwindcss"] },
-);
+export default {
+  ...fsd,
+  printWidth: 100,
+  plugins: [...fsd.plugins, "prettier-plugin-tailwindcss"],
+} satisfies Config;
 ```
 
-`defineConfig(options?: PrettierConfigOptions, ...overrides: PrettierConfig[])` merges overrides shallowly in order, so the last supplied value wins. `importOrder` replaces the entire import order, and Prettier's per-file `overrides` array is also replaced as a whole. Top-level `plugins` are appended in argument order, with the shared import sorter first. Install extra plugins in your project and keep `prettier-plugin-tailwindcss` last, as required by Tailwind.
+Both presets are plain objects with typed import-sorting options. To override a property such as `importOrder`, set it after spreading the preset. To add plugins, spread the preset's `plugins` array first to keep its import sorter. Install extra plugins in your project and keep `prettier-plugin-tailwindcss` last, as required by Tailwind. For an older Prettier version, omit `import type` and `satisfies Config` when using this example in JavaScript.
 
 ### Zero-config base
 
@@ -184,7 +201,7 @@ For the base config without a config file, add to `package.json`:
 }
 ```
 
-The package-name string and the ESM default import still load the base config. To migrate from `@fozy-labs/js-configs/prettier/fsd`, remove the old `prettier` key or import and use `defineConfig({ fsd: true })` in your config file.
+The package-name string and the ESM default import still load the base config. If you used the former `@fozy-labs/js-configs/prettier/fsd` subpath, remove the old `prettier` key or import and use the named `fsd` export in your config file.
 
 ## TypeScript
 
@@ -284,12 +301,13 @@ Use `--force` to overwrite existing files and scripts.
 
 ### Add ESLint rules
 
-Pass extra flat configs after the options. They override the presets in the order you pass them. `eslint-config-prettier` runs last to keep conflicting formatting rules disabled.
+Pass extra flat configs after the presets to override rules in ESLint's usual config order.
 
 ```ts
-import { defineConfig } from "@fozy-labs/js-configs/eslint";
+import { defineConfig } from "eslint/config";
+import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ react: true }, {
+export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react] }, {
   files: ["src/**/*.{ts,tsx}"],
   rules: {
     "no-console": "error",
@@ -341,17 +359,18 @@ export default mergeConfig(
 ### Override Prettier option
 
 ```ts
-import { defineConfig } from "@fozy-labs/js-configs/prettier";
+import { base } from "@fozy-labs/js-configs/prettier";
 
-export default defineConfig({}, {
+export default {
+  ...base,
   printWidth: 100,
   singleQuote: true,
-});
+};
 ```
 
 ## What's NOT in the Shared Config
 
-The ESLint factory sets `tsconfigRootDir` from the consumer's config directory at runtime. The settings below still depend on the consuming project and must be configured there as needed.
+The ESLint base preset infers `tsconfigRootDir` from the consumer's config directory. If no standard config is found in the call stack, it leaves inference to typescript-eslint. The settings below still depend on the consuming project and must be configured there as needed.
 
 | Setting | Reason |
 |---------|--------|

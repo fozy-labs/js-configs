@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ESLint, Rule } from "eslint";
-import type { FsdOptions } from "./fsd.js";
+import type { FsdSettings } from "./fsd.js";
 
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"];
 const indexFiles = [
@@ -34,7 +34,7 @@ interface Dependency {
     from: Location;
     to: Location;
     target: string;
-    alias: string;
+    aliasPrefix: string;
 }
 
 function isSlicedLayer(layer: string) {
@@ -56,10 +56,14 @@ function checkImports(
     context: Rule.RuleContext,
     check: (dependency: Dependency) => void,
 ): Rule.RuleListener {
-    const [{ srcDir = "src", alias = "@" } = {}] = context.options as [
-        FsdOptions?,
-    ];
-    const root = resolve(context.cwd, srcDir);
+    const settings = context.settings.fsd as
+        (FsdSettings & { rootDir?: string }) | undefined;
+    const {
+        srcDir = "src",
+        alias = "@",
+        rootDir = context.cwd,
+    } = settings ?? {};
+    const root = resolve(rootDir, srcDir);
     const filename = context.physicalFilename;
     const sourcePath = relative(root, filename);
     if (
@@ -70,7 +74,7 @@ function checkImports(
         return {};
 
     const from = classify(sourcePath);
-    const aliasPrefix = `${alias}/`;
+    const aliasPrefix = `${alias.replace(/\/+$/, "")}/`;
     const directory = dirname(filename);
     const visit = (node: Rule.Node) => {
         const specifier = importPath(node);
@@ -84,7 +88,8 @@ function checkImports(
 
         const target = aliased ? join(root, path) : resolve(directory, path);
         const to = classify(relative(root, target));
-        if (to.rank !== -1) check({ node, specifier, from, to, target, alias });
+        if (to.rank !== -1)
+            check({ node, specifier, from, to, target, aliasPrefix });
     };
 
     return {
@@ -108,18 +113,10 @@ function checkImports(
     };
 }
 
-const optionSchema = [
-    {
-        type: "object" as const,
-        properties: { srcDir: { type: "string" }, alias: { type: "string" } },
-        additionalProperties: false,
-    },
-];
-
 const layerBoundaries: Rule.RuleModule = {
     meta: {
         type: "problem",
-        schema: optionSchema,
+        schema: [],
         messages: {
             crossSlice:
                 '"{{from}}" cannot import another slice on the same layer ("{{to}}").',
@@ -164,7 +161,7 @@ function hasSharedSubmoduleEntry(
 const publicApi: Rule.RuleModule = {
     meta: {
         type: "problem",
-        schema: optionSchema,
+        schema: [],
         messages: {
             deep: 'Import "{{specifier}}" through the public API at "{{entry}}".',
             layer: 'Import a public API from "{{layer}}" instead of the layer root ("{{specifier}}").',
@@ -173,7 +170,7 @@ const publicApi: Rule.RuleModule = {
     create(context) {
         return checkImports(
             context,
-            ({ node, specifier, from, to, target, alias }) => {
+            ({ node, specifier, from, to, target, aliasPrefix }) => {
                 if (to.layer === "app") return;
                 if (
                     from.layer === to.layer &&
@@ -205,7 +202,7 @@ const publicApi: Rule.RuleModule = {
                     messageId: "deep",
                     data: {
                         specifier,
-                        entry: `${alias}/${to.layer}/${to.unit}`,
+                        entry: `${aliasPrefix}${to.layer}/${to.unit}`,
                     },
                 });
             },

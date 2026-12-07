@@ -1,59 +1,36 @@
-import { resolve } from "node:path";
-
 import { ESLint } from "eslint";
+import { defineConfig } from "eslint/config";
 
-import { defineConfig } from "../index.js";
+import fozy, { configs } from "../index.js";
 
-const rootDir = import.meta.dirname;
-
-describe("ESLint defineConfig", () => {
-    it("returns a flat config with the base rules and opt-in presets disabled", () => {
-        const config = defineConfig({ rootDir });
-
-        expect(config.map(({ name }) => name)).toEqual(
-            expect.arrayContaining([
-                "@fozy-labs/js-configs/ignores",
-                "@fozy-labs/js-configs/parser",
-                "@fozy-labs/js-configs/rules",
-            ]),
-        );
+describe("ESLint presets", () => {
+    it("exposes the base preset without opt-in plugins", () => {
+        expect(fozy.configs).toBe(configs);
+        const base = configs.base;
         expect(
-            config.flatMap((entry) => Object.keys(entry.plugins ?? {})),
+            base.flatMap((entry) => Object.keys(entry.plugins ?? {})),
         ).toEqual(["@typescript-eslint"]);
-        expect(config.at(-1)?.rules?.semi).toBe("off");
     });
 
-    it("uses an explicit project root for the parser and the FSD source directory", () => {
-        const config = defineConfig({ rootDir, fsd: true });
-
+    it("omits inferred roots when accessed outside an ESLint config", () => {
         expect(
-            config.find(({ name }) => name === "@fozy-labs/js-configs/parser")
-                ?.languageOptions?.parserOptions,
-        ).toEqual({ projectService: true, tsconfigRootDir: rootDir });
-        expect(
-            config.find(({ name }) => name === "@fozy-labs/js-configs/fsd")
-                ?.basePath,
-        ).toBe(resolve(rootDir, "src"));
+            configs.base.find(
+                ({ name }) => name === "@fozy-labs/js-configs/parser",
+            )?.languageOptions?.parserOptions,
+        ).toEqual({ projectService: true });
+        expect(configs.fsd[0].settings).toBeUndefined();
     });
 
-    it("gives a clear error if called outside an ESLint config without rootDir", () => {
-        expect(() => defineConfig()).toThrow(
-            "Could not find an eslint.config.* file in the call stack. Pass rootDir: import.meta.dirname to defineConfig().",
-        );
-    });
-
-    it("applies extra configs in order after the presets and keeps Prettier compatibility", async () => {
+    it("accepts native extends and later project rules without losing Prettier compatibility", async () => {
         const eslint = new ESLint({
-            cwd: rootDir,
+            cwd: import.meta.dirname,
             overrideConfigFile: true,
             overrideConfig: defineConfig(
-                { rootDir, react: true },
-                { rules: { "no-console": "warn" } },
+                { extends: [configs.base, configs.react, configs.fsd] },
                 {
                     rules: {
                         "no-console": "error",
                         "react-refresh/only-export-components": "warn",
-                        semi: "error",
                     },
                 },
             ),
@@ -61,8 +38,24 @@ describe("ESLint defineConfig", () => {
         const config = await eslint.calculateConfigForFile("src/App.tsx");
 
         expect(config?.rules).toMatchObject({
+            "fsd/public-api": [2],
             "no-console": [2, {}],
             "react-refresh/only-export-components": [1, expect.any(Object)],
+            semi: [0],
+        });
+    });
+
+    it("can also be spread into a plain flat config array", async () => {
+        const eslint = new ESLint({
+            cwd: import.meta.dirname,
+            overrideConfigFile: true,
+            overrideConfig: [...configs.base, ...configs.react, ...configs.fsd],
+        });
+        const config = await eslint.calculateConfigForFile("src/App.tsx");
+
+        expect(config?.rules).toMatchObject({
+            "fsd/layer-boundaries": [2],
+            "react-hooks/rules-of-hooks": [2],
             semi: [0],
         });
     });

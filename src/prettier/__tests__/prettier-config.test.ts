@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import config, { defineConfig } from "../index.js";
+import config, { base, fsd } from "../index.js";
 
 describe("Prettier shared config", () => {
     // T6: Config shape
@@ -21,61 +21,31 @@ describe("Prettier shared config", () => {
         ]);
     });
 
-    it("returns the base config by default", () => {
-        expect(defineConfig()).toEqual(config);
-        expect(defineConfig({ fsd: false })).toEqual(config);
+    it("exports the base config as the default", () => {
+        expect(config).toBe(base);
     });
 
-    it("inherits all base options except importOrder when FSD is enabled", () => {
-        const fsdConfig = defineConfig({ fsd: true });
-
-        expect(fsdConfig).toEqual({
-            ...config,
-            importOrder: fsdConfig.importOrder,
+    it("exports an FSD config with the same base options and its own import order", () => {
+        expect(fsd).toEqual({
+            ...base,
+            importOrder: fsd.importOrder,
         });
-        expect(fsdConfig.importOrder).not.toEqual(config.importOrder);
+        expect(fsd.importOrder).not.toEqual(base.importOrder);
     });
 
-    it("appends plugins in order without changing the base or its inputs", () => {
-        const extra = { plugins: ["first-plugin"] };
-        const result = defineConfig(
-            { fsd: true },
-            extra,
-            { plugins: [] },
-            { plugins: ["prettier-plugin-tailwindcss"] },
-        );
+    it("allows native overrides and plugin composition with object spread", () => {
+        const result = {
+            ...fsd,
+            printWidth: 100,
+            plugins: [...fsd.plugins, "prettier-plugin-tailwindcss"],
+        };
 
         expect(result.plugins).toEqual([
-            ...config.plugins,
-            "first-plugin",
+            ...base.plugins,
             "prettier-plugin-tailwindcss",
         ]);
-        expect(config.plugins).toHaveLength(1);
-        expect(extra.plugins).toEqual(["first-plugin"]);
-    });
-
-    it("applies scalar overrides in order and replaces importOrder and file overrides", () => {
-        const result = defineConfig(
-            { fsd: true },
-            {
-                printWidth: 100,
-                singleQuote: true,
-                importOrder: ["^@/features"],
-                overrides: [{ files: "*.md", options: { tabWidth: 2 } }],
-            },
-            {
-                printWidth: 90,
-                importOrder: ["^@/shared"],
-                overrides: [{ files: "*.json", options: { tabWidth: 2 } }],
-            },
-        );
-
-        expect(result).toMatchObject({
-            tabWidth: 4,
-            printWidth: 90,
-            singleQuote: true,
-            importOrder: ["^@/shared"],
-            overrides: [{ files: "*.json", options: { tabWidth: 2 } }],
-        });
+        expect(result.printWidth).toBe(100);
+        expect(fsd.plugins).toHaveLength(1);
+        expect(fsd.printWidth).toBe(120);
     });
 });

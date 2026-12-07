@@ -1,37 +1,17 @@
-import { resolve } from "node:path";
-
 import js from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
 import { getConfigRootDir } from "./config-root.js";
-import { createFsdConfig } from "./fsd.js";
+import fsdConfig from "./fsd.js";
 import reactConfig from "./react.js";
 
 import type { Linter } from "eslint";
-import type { FsdOptions } from "./fsd.js";
 
-export type { FsdOptions } from "./fsd.js";
+export type { FsdSettings } from "./fsd.js";
 
-export interface ESLintConfigOptions {
-    react?: boolean;
-    fsd?: boolean | FsdOptions;
-    /** Overrides the directory inferred from the calling eslint.config.* file. */
-    rootDir?: string;
-}
-
-export function defineConfig(
-    { react, fsd, rootDir }: ESLintConfigOptions = {},
-    ...extraConfigs: Linter.Config[]
-): Linter.Config[] {
-    const configRoot = rootDir ?? getConfigRootDir();
-    if (!configRoot) {
-        throw new Error(
-            "@fozy-labs/js-configs/eslint: Could not find an eslint.config.* file in the call stack. Pass rootDir: import.meta.dirname to defineConfig().",
-        );
-    }
-    const projectRoot = resolve(configRoot);
-
+function getBaseConfig(): Linter.Config[] {
+    const tsconfigRootDir = getConfigRootDir();
     return [
         {
             name: "@fozy-labs/js-configs/ignores",
@@ -54,7 +34,7 @@ export function defineConfig(
             languageOptions: {
                 parserOptions: {
                     projectService: true,
-                    tsconfigRootDir: projectRoot,
+                    ...(tsconfigRootDir && { tsconfigRootDir }),
                 },
             },
         },
@@ -80,12 +60,29 @@ export function defineConfig(
             },
         },
 
-        ...(fsd
-            ? [createFsdConfig(projectRoot, fsd === true ? undefined : fsd)]
-            : []),
-        ...(react ? reactConfig : []),
-
-        ...extraConfigs,
         eslintConfigPrettier,
     ];
 }
+
+export const configs = {
+    get base(): Linter.Config[] {
+        return getBaseConfig();
+    },
+    get react(): Linter.Config[] {
+        return reactConfig;
+    },
+    get fsd(): Linter.Config[] {
+        const rootDir = getConfigRootDir();
+        return [
+            {
+                ...fsdConfig,
+                ...(rootDir && { settings: { fsd: { rootDir } } }),
+            },
+        ];
+    },
+};
+
+export default {
+    meta: { name: "@fozy-labs/js-configs" },
+    configs,
+};
