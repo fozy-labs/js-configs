@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import * as prettier from "prettier";
 
-import eslintConfig from "../eslint/index.js";
+import { defineConfig } from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
 import fsdPrettierConfig from "../prettier/fsd.js";
 
@@ -14,29 +14,15 @@ const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
 describe("ESLint integration", () => {
     const eslintFixture = resolve(FIXTURES, "eslint-project");
-    // Filter out global ignores — we're testing rules, not ignore patterns
-    const rulesConfig = eslintConfig.filter(
-        (c) => c.name !== "@fozy-labs/js-configs/ignores",
-    );
+    const eslint = new ESLint({
+        cwd: eslintFixture,
+        overrideConfigFile: true,
+        overrideConfig: defineConfig({ rootDir: eslintFixture }),
+    });
 
     // T19: Valid file — no errors
     it("lints valid.ts without errors", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -45,22 +31,7 @@ describe("ESLint integration", () => {
 
     // T20: Violation file — expected errors
     it("reports violations in violation.ts", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "violation.ts"),
-        ]);
+        const results = await eslint.lintFiles("violation.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -69,22 +40,7 @@ describe("ESLint integration", () => {
 
     // T21: Type-aware linting works
     it("type-aware rules fire correctly", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         // projectService is enabled (no parser errors)
         const parserErrors = results.flatMap((r) =>
             r.messages.filter((m) => m.fatal),

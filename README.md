@@ -14,8 +14,9 @@ The shared ESLint config requires ESLint 10 and Node.js `^22.13.0 || >=24.0.0`. 
 
 ```ts
 // eslint.config.ts
-import sharedConfig from "@fozy-labs/js-configs/eslint";
-export default [...sharedConfig, { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } }];
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
+
+export default defineConfig();
 ```
 
 ```jsonc
@@ -41,7 +42,7 @@ npx js-configs init          # generates .editorconfig, .gitignore, .prettierign
 
 ## ESLint
 
-Import the shared config and spread it into your flat config array. The shared config exports a plain `Linter.Config[]` array, so it works with any wrapper — `tseslint.config()`, `defineConfig()`, or raw array.
+`defineConfig(options?: ESLintConfigOptions, ...extraConfigs: Linter.Config[])` returns a flat config array. Call `defineConfig()` for the base library config, or opt in to React, Feature-Sliced Design, or both.
 
 **What's included:**
 
@@ -52,69 +53,65 @@ Import the shared config and spread it into your flat config array. The shared c
 - `projectService: true` for typed linting
 - `eslint-config-prettier` compatibility layer
 
-**Consumer must add** `tsconfigRootDir: import.meta.dirname` (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)):
+### Monorepos and custom config filenames
 
-```ts
-// eslint.config.ts
-import sharedConfig from "@fozy-labs/js-configs/eslint";
+With ESLint 10, each package can have its own `eslint.config.*`. You can run ESLint from the workspace root: ESLint finds each linted file's config, and `defineConfig()` uses that config's directory for the TypeScript project service and the default FSD source directory.
 
-export default [
-  ...sharedConfig,
-  {
-    languageOptions: {
-      parserOptions: {
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-  },
-  // Optional: project-specific ignores
-  { ignores: ["apps/"] },
-];
+For a custom filename (such as `eslint --config custom.mjs`), pass the root explicitly:
+
+```js
+// custom.mjs
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
+
+export default defineConfig({ rootDir: import.meta.dirname });
+```
+
+### Migrating from the default export
+
+```diff
+-import sharedConfig from "@fozy-labs/js-configs/eslint";
+-export default [...sharedConfig, { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } }];
++import { defineConfig } from "@fozy-labs/js-configs/eslint";
++export default defineConfig();
 ```
 
 ### Feature-Sliced Design
 
 ```ts
 // eslint.config.ts
-import sharedConfig from "@fozy-labs/js-configs/eslint";
-import fsd from "@fozy-labs/js-configs/eslint/fsd";
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
 
-export default [
-  ...sharedConfig,
-  ...fsd(),
-  { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
-];
+export default defineConfig({ fsd: true });
 ```
 
-`fsd(options?: FsdOptions)` defaults to `srcDir: "src"` (relative to ESLint's working directory) and `alias: "@"` (for `@/…`). In a monorepo, pass an absolute `srcDir`, for example `fsd({ srcDir: resolve(import.meta.dirname, "apps/web/src") })` with `resolve` from `node:path`. Configure the same alias in TypeScript or your bundler.
+`fsd: true` uses the project's `src/` directory and the `@/` alias. For a different layout, pass `FsdOptions`, for example `defineConfig({ fsd: { srcDir: "client", alias: "~" } })`. A relative `srcDir` is resolved from the project root. Configure the same alias in TypeScript or your bundler.
 
 - `fsd/layer-boundaries`: imports may go down `app` → `pages` → `widgets` → `features` → `entities` → `shared`. Each folder directly under `pages`, `widgets`, `features`, or `entities` is a slice. Imports within a slice are allowed, and `app` and `shared` allow imports between their own segments. Cross-slice imports on the same layer are forbidden, including `@x`.
 - `fsd/public-api`: from outside a slice or the Shared layer, use the slice or segment's `index` entry. For example, `@/entities/user` and `../../shared/ui/index` are allowed; `@/entities/user/model/store` is rejected. `shared/ui` and `shared/lib` may also expose an `index` per component or library, such as `@/shared/ui/button`.
 
-Both rules check literal specifiers in imports, re-exports, dynamic `import()`, and CommonJS `require()`. They classify alias and relative paths under `srcDir`; other aliases and computed specifiers are outside their scope. The base config's test ignores still apply. For broader project-structure checks, see [Steiger](https://github.com/feature-sliced/steiger), the standalone FSD linter.
+Both rules check literal specifiers in imports (including TypeScript import forms), re-exports, dynamic `import()`, and CommonJS `require()`. They classify alias and relative paths under `srcDir`; other aliases and computed specifiers are outside their scope. The base config's test ignores still apply. For broader project-structure checks, see [Steiger](https://github.com/feature-sliced/steiger), the standalone FSD linter.
 
 ### React
 
 ```ts
 // eslint.config.ts
-import sharedConfig from "@fozy-labs/js-configs/eslint";
-import react from "@fozy-labs/js-configs/eslint/react";
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
 
-export default [
-  ...sharedConfig,
-  ...react,
-  { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
-];
+export default defineConfig({ react: true });
 ```
 
-Spread `...fsd()` as well if your React project uses FSD. The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX and JS/TS under `src/`. It checks hook order and effect dependencies and includes the recommended React Compiler rules (such as purity, immutability, and refs) without requiring the compiler. `react-refresh/only-export-components` uses the Vite preset for JSX/TSX, allowing compatible constant exports and compound components. Both plugins are installed with the package.
+Use `export default defineConfig({ react: true, fsd: true });` for a React app that uses FSD.
+
+The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX and JS/TS under `src/`. It checks hook order and effect dependencies and includes the recommended React Compiler rules (such as purity, immutability, and refs) without requiring the compiler. `react-refresh/only-export-components` uses the Vite preset for JSX/TSX, allowing compatible constant exports and compound components. Both plugins are installed with the package.
 
 `eslint-plugin-react` and `eslint-plugin-jsx-a11y` are omitted because their current peer ranges do not include ESLint 10.
 
 For TanStack Router file routes handled by its Vite HMR plugin, append a route-specific override:
 
 ```ts
-{
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
+
+export default defineConfig({ react: true, fsd: true }, {
   files: ["src/**/*.route.tsx"],
   rules: {
     "react-refresh/only-export-components": [
@@ -126,7 +123,7 @@ For TanStack Router file routes handled by its Vite HMR plugin, append a route-s
       },
     ],
   },
-}
+});
 ```
 
 ## Prettier
@@ -280,22 +277,18 @@ Use `--force` to overwrite existing files and scripts.
 
 ### Add ESLint rules
 
+Pass extra flat configs after the options. They override the presets in the order you pass them. `eslint-config-prettier` runs last to keep conflicting formatting rules disabled.
+
 ```ts
-export default [
-  ...sharedConfig,
-  {
-    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
+import { defineConfig } from "@fozy-labs/js-configs/eslint";
+
+export default defineConfig({ react: true }, {
+  files: ["src/**/*.{ts,tsx}"],
+  rules: {
+    "no-console": "error",
+    "@typescript-eslint/no-explicit-any": "error",
   },
-  {
-    files: ["src/**/*.ts"],
-    rules: {
-      // Re-enable a rule turned off by shared config
-      "@typescript-eslint/no-explicit-any": "error",
-      // Add a project-specific rule
-      "@typescript-eslint/consistent-type-imports": "error",
-    },
-  },
-];
+});
 ```
 
 ### Change Vitest coverage thresholds
@@ -352,11 +345,10 @@ export default {
 
 ## What's NOT in the Shared Config
 
-These values are intentionally excluded. Including them would cause silent failures due to path resolution from inside `node_modules`.
+The ESLint factory sets `tsconfigRootDir` from the consumer's config directory at runtime. The settings below still depend on the consuming project and must be configured there as needed.
 
 | Setting | Reason |
 |---------|--------|
-| `tsconfigRootDir` | `import.meta.dirname` resolves to the package's directory inside `node_modules`, not the consumer's project root |
 | `resolve.alias` | Vitest/Vite resolves alias paths relative to the config file location — would resolve to `node_modules/@fozy-labs/js-configs/src/` |
 | `coverage.include` | Entirely project-specific (`src/common/**` vs `src/core/**`) — no shared default is meaningful |
 | `paths` / `rootDir` / `outDir` | TypeScript resolves these relative to the tsconfig file — would resolve incorrectly from `node_modules` |
@@ -370,7 +362,7 @@ These packages must be installed by the consumer — they are not bundled with o
 |---------|---------|
 | `@vitest/coverage-v8` | V8 coverage provider (install the same version as Vitest) |
 | `jsdom` | DOM environment for Vitest tests |
-| `jiti` | TypeScript config file loader (required for `eslint.config.ts`) |
+| `jiti` | ESLint's default loader for TypeScript config files; optional when using native TypeScript config loading |
 
 Install alongside:
 

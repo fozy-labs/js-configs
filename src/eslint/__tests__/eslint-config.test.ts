@@ -1,71 +1,69 @@
-import config from "../index.js";
+import { resolve } from "node:path";
 
-describe("ESLint shared config", () => {
-    // T1: Is a non-empty array
-    it("exports a non-empty array of config objects", () => {
-        expect(Array.isArray(config)).toBe(true);
-        expect(config.length).toBeGreaterThan(0);
-        for (const item of config) {
-            expect(typeof item).toBe("object");
-            expect(item).not.toBeNull();
-        }
-    });
+import { ESLint } from "eslint";
 
-    // T2: Named config objects have @fozy-labs prefix
-    it("has named config objects with @fozy-labs/js-configs/ prefix", () => {
-        const namedConfigs = config.filter(
-            (c) => "name" in c && typeof c.name === "string",
+import { defineConfig } from "../index.js";
+
+const rootDir = import.meta.dirname;
+
+describe("ESLint defineConfig", () => {
+    it("returns a flat config with the base rules and opt-in presets disabled", () => {
+        const config = defineConfig({ rootDir });
+
+        expect(config.map(({ name }) => name)).toEqual(
+            expect.arrayContaining([
+                "@fozy-labs/js-configs/ignores",
+                "@fozy-labs/js-configs/parser",
+                "@fozy-labs/js-configs/rules",
+            ]),
         );
-        expect(namedConfigs.length).toBeGreaterThan(0);
-
-        for (const c of namedConfigs) {
-            if (
-                typeof c.name === "string" &&
-                c.name.startsWith("@fozy-labs/")
-            ) {
-                expect(c.name).toMatch(/^@fozy-labs\/js-configs\//);
-            }
-        }
+        expect(
+            config.flatMap((entry) => Object.keys(entry.plugins ?? {})),
+        ).toEqual(["@typescript-eslint"]);
+        expect(config.at(-1)?.rules?.semi).toBe("off");
     });
 
-    // T3: Has projectService: true
-    it("includes projectService: true in parser options", () => {
-        const hasProjectService = config.some(
-            (c) =>
-                "languageOptions" in c &&
-                c.languageOptions &&
-                typeof c.languageOptions === "object" &&
-                "parserOptions" in c.languageOptions &&
-                c.languageOptions.parserOptions &&
-                typeof c.languageOptions.parserOptions === "object" &&
-                "projectService" in c.languageOptions.parserOptions &&
-                c.languageOptions.parserOptions.projectService === true,
+    it("uses an explicit project root for the parser and the FSD source directory", () => {
+        const config = defineConfig({ rootDir, fsd: true });
+
+        expect(
+            config.find(({ name }) => name === "@fozy-labs/js-configs/parser")
+                ?.languageOptions?.parserOptions,
+        ).toEqual({ projectService: true, tsconfigRootDir: rootDir });
+        expect(
+            config.find(({ name }) => name === "@fozy-labs/js-configs/fsd")
+                ?.basePath,
+        ).toBe(resolve(rootDir, "src"));
+    });
+
+    it("gives a clear error if called outside an ESLint config without rootDir", () => {
+        expect(() => defineConfig()).toThrow(
+            "Could not find an eslint.config.* file in the call stack. Pass rootDir: import.meta.dirname to defineConfig().",
         );
-        expect(hasProjectService).toBe(true);
     });
 
-    // T4: No tsconfigRootDir anywhere
-    it("does not contain tsconfigRootDir in any config object", () => {
-        const hasRootDir = (obj: unknown, seen = new WeakSet()): boolean => {
-            if (obj === null || typeof obj !== "object") return false;
-            if (seen.has(obj as object)) return false;
-            seen.add(obj as object);
-            if ("tsconfigRootDir" in (obj as Record<string, unknown>))
-                return true;
-            return Object.values(obj as Record<string, unknown>).some((v) =>
-                hasRootDir(v, seen),
-            );
-        };
+    it("applies extra configs in order after the presets and keeps Prettier compatibility", async () => {
+        const eslint = new ESLint({
+            cwd: rootDir,
+            overrideConfigFile: true,
+            overrideConfig: defineConfig(
+                { rootDir, react: true },
+                { rules: { "no-console": "warn" } },
+                {
+                    rules: {
+                        "no-console": "error",
+                        "react-refresh/only-export-components": "warn",
+                        semi: "error",
+                    },
+                },
+            ),
+        });
+        const config = await eslint.calculateConfigForFile("src/App.tsx");
 
-        for (const c of config) {
-            expect(hasRootDir(c)).toBe(false);
-        }
-    });
-
-    // T5: Last element is prettier compat
-    it("has prettier compat config as the last element", () => {
-        const last = config[config.length - 1];
-        expect(last).toBeDefined();
-        expect("rules" in last).toBe(true);
+        expect(config?.rules).toMatchObject({
+            "no-console": [2, {}],
+            "react-refresh/only-export-components": [1, expect.any(Object)],
+            semi: [0],
+        });
     });
 });

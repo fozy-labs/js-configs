@@ -2,9 +2,7 @@ import { resolve } from "node:path";
 
 import { ESLint } from "eslint";
 
-import fsd from "../fsd.js";
-import sharedConfig from "../index.js";
-import react from "../react.js";
+import { defineConfig } from "../index.js";
 
 const cwd = resolve(
     import.meta.dirname,
@@ -13,12 +11,7 @@ const cwd = resolve(
 const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
-    overrideConfig: [
-        ...sharedConfig,
-        ...fsd(),
-        ...react,
-        { languageOptions: { parserOptions: { tsconfigRootDir: cwd } } },
-    ],
+    overrideConfig: defineConfig({ rootDir: cwd, fsd: true, react: true }),
 });
 
 describe("React ESLint config", () => {

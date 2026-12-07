@@ -196,6 +196,10 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
   },
   {
     "name": "@fozy-labs/js-configs/parser",
+    "parserOptions": {
+      "projectService": true,
+      "tsconfigRootDir": "<config root>",
+    },
   },
   {
     "files": [

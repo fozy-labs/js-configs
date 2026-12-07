@@ -2,8 +2,7 @@ import { resolve } from "node:path";
 
 import { ESLint } from "eslint";
 
-import fsd from "../fsd.js";
-import sharedConfig from "../index.js";
+import { defineConfig } from "../index.js";
 
 import type { Linter } from "eslint";
 
@@ -14,11 +13,7 @@ const cwd = resolve(
 const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
-    overrideConfig: [
-        ...sharedConfig,
-        ...fsd(),
-        { languageOptions: { parserOptions: { tsconfigRootDir: cwd } } },
-    ],
+    overrideConfig: defineConfig({ rootDir: cwd, fsd: true }),
 });
 
 function violation(rule: string, message: string, line: number) {
@@ -113,7 +108,16 @@ describe("FSD ESLint config", () => {
         const lint = new ESLint({
             cwd,
             overrideConfigFile: true,
-            overrideConfig: fsd(),
+            overrideConfig: defineConfig(
+                { rootDir: cwd, fsd: true },
+                {
+                    languageOptions: {
+                        sourceType: "commonjs",
+                        parserOptions: { projectService: false },
+                    },
+                    rules: { "@typescript-eslint/no-require-imports": "off" },
+                },
+            ),
         });
         const [result] = await lint.lintFiles(
             "src/features/sign-in/require.cjs",
@@ -124,14 +128,21 @@ describe("FSD ESLint config", () => {
         ]);
     });
 
-    it("supports an absolute source root and a custom alias when linting from a parent directory", async () => {
+    it("resolves a relative source root from rootDir and supports a custom alias", async () => {
         const lint = new ESLint({
             cwd: resolve(cwd, ".."),
             overrideConfigFile: true,
-            overrideConfig: fsd({
-                srcDir: resolve(cwd, "src"),
-                alias: "~/src",
-            }),
+            overrideConfig: defineConfig(
+                {
+                    rootDir: resolve(cwd, "src"),
+                    fsd: { srcDir: ".", alias: "~/src" },
+                },
+                {
+                    languageOptions: {
+                        parserOptions: { projectService: false },
+                    },
+                },
+            ),
         });
         const [result] = await lint.lintText(
             'import "~/src/entities/user/model/store";\nimport "@other/package";',

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** the shared ESLint config now requires ESLint 10 (`@eslint/js` 10); the `eslint` peer range is `^10.0.0`. Its recommended preset adds `no-unassigned-vars`, `no-useless-assignment` and `preserve-caught-error` as errors, which can report new problems in consumer code. ESLint 10 only loads flat config and looks it up relative to each linted file.
+- **Breaking:** `@fozy-labs/js-configs/eslint` now exports the named `defineConfig()` factory instead of a default array. It infers the project root from `eslint.config.*`, including per-package configs in monorepos, so consumers no longer set `tsconfigRootDir`. For custom config filenames, pass `rootDir` explicitly.
 - **Breaking:** `engines.node` is now `^22.13.0 || >=24.0.0` (required by ESLint 10).
 - Updated `typescript-eslint` to 8.74, `eslint-config-prettier` to 10.1.9 and `@ianvs/prettier-plugin-sort-imports` to 4.7.1.
 - `LICENSE`: the copyright holder is now Vladimir Panev (previously fozy-labs).
@@ -18,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Opt-in Prettier profile (`@fozy-labs/js-configs/prettier/fsd`) with top-down Feature-Sliced Design import sorting and the base formatting options.
-- Opt-in ESLint preset (`@fozy-labs/js-configs/eslint/fsd`) for Feature-Sliced Design layer boundaries and public APIs, including both alias and relative imports.
-- Opt-in React ESLint preset (`@fozy-labs/js-configs/eslint/react`) with recommended React Hooks rules and Vite Fast Refresh checks.
+- `defineConfig({ fsd: true })` enables Feature-Sliced Design layer boundaries and public API checks for alias and relative imports.
+- `defineConfig({ react: true })` enables recommended React Hooks rules and Vite Fast Refresh checks.
 - Support for TypeScript 6 and Vitest 5 alongside TypeScript 5 and Vitest 4 (peer ranges `^5.0.0 || ^6.0.0` and `^4.0.0 || ^5.0.0`). The shared TypeScript configs are unchanged; the README describes project-level migration steps (`baseUrl` removal, explicit `rootDir` and `types`).
 - Development toolchain: TypeScript 6, Vitest 5, jsdom 31, ESLint 10.
 

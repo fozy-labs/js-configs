@@ -1,1 +1,3 @@
-export { default } from "./src/eslint/index";
+import { defineConfig } from "./src/eslint/index.js";
+
+export default defineConfig();
