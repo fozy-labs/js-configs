@@ -1,0 +1,16 @@
+[
+  "<BUILTIN_MODULES>",
+  "",
+  "<THIRD_PARTY_MODULES>",
+  "",
+  "^@/app(/|$)",
+  "^@/pages(/|$)",
+  "^@/widgets(/|$)",
+  "^@/features(/|$)",
+  "^@/entities(/|$)",
+  "^@/shared(/|$)",
+  "",
+  "^\\.\\.(/|$)",
+  "",
+  "^\\."
+]

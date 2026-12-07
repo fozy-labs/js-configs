@@ -4,38 +4,32 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ESLint } from "eslint";
+import { defineConfig } from "eslint/config";
 import * as prettier from "prettier";
 
-import eslintConfig from "../eslint/index.js";
-import prettierConfig from "../prettier/index.js";
+import fozy from "../eslint/index.js";
+import prettierConfig, { fsd as prettierFsd } from "../prettier/index.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
 describe("ESLint integration", () => {
     const eslintFixture = resolve(FIXTURES, "eslint-project");
-    // Filter out global ignores — we're testing rules, not ignore patterns
-    const rulesConfig = eslintConfig.filter(
-        (c) => c.name !== "@fozy-labs/js-configs/ignores",
-    );
+    const eslint = new ESLint({
+        cwd: eslintFixture,
+        overrideConfigFile: true,
+        overrideConfig: defineConfig(
+            { extends: [fozy.configs.base] },
+            {
+                languageOptions: {
+                    parserOptions: { tsconfigRootDir: eslintFixture },
+                },
+            },
+        ),
+    });
 
     // T19: Valid file — no errors
     it("lints valid.ts without errors", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -44,22 +38,7 @@ describe("ESLint integration", () => {
 
     // T20: Violation file — expected errors
     it("reports violations in violation.ts", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "violation.ts"),
-        ]);
+        const results = await eslint.lintFiles("violation.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -68,22 +47,7 @@ describe("ESLint integration", () => {
 
     // T21: Type-aware linting works
     it("type-aware rules fire correctly", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         // projectService is enabled (no parser errors)
         const parserErrors = results.flatMap((r) =>
             r.messages.filter((m) => m.fatal),
@@ -94,6 +58,34 @@ describe("ESLint integration", () => {
 
 describe("Prettier integration", () => {
     const prettierFixture = resolve(FIXTURES, "prettier-project");
+
+    it("sorts FSD imports top-down in a single layer block", async () => {
+        const input = readFileSync(
+            resolve(prettierFixture, "fsd-imports.ts"),
+            "utf-8",
+        );
+        const output = await prettier.format(input, {
+            ...prettierFsd,
+            parser: "typescript",
+        });
+
+        expect(output).toBe(`import fs from "node:fs";
+
+import react from "react";
+
+import app from "@/app";
+import subApp from "@/app/providers";
+import page from "@/pages/home";
+import widget from "@/widgets/header";
+import feature from "@/features/auth";
+import user from "@/entities/user";
+import shared from "@/shared/ui";
+
+import parent from "..";
+
+import sibling from "./local";
+`);
+    });
 
     // T22: Unformatted file gets reformatted
     it("reformats unformatted.ts with correct settings", async () => {
