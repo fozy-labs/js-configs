@@ -7,7 +7,7 @@ Shared ESLint, Prettier, TypeScript, Vitest, and EditorConfig configurations for
 ## Quick Start
 
 ```bash
-npm install -D @fozy-labs/js-configs eslint@^10 prettier@^3 typescript@^6 vitest@^5 @vitest/coverage-v8@^5 jsdom jiti
+npm install -D @fozy-labs/js-configs eslint@^10 prettier@^3 typescript@^6 vitest@^5 vite@^8 @vitest/coverage-v8@^5 jiti
 ```
 
 The shared ESLint config requires ESLint 10 and Node.js `^22.13.0 || >=24.0.0`. If you use jsdom 31, its Node.js range is `^22.22.2 || ^24.15.0 || >=26.0.0`.
@@ -35,8 +35,8 @@ export default base;
 ```ts
 // vitest.config.ts
 import { defineConfig, mergeConfig } from "vitest/config";
-import sharedConfig from "@fozy-labs/js-configs/vitest";
-export default mergeConfig(sharedConfig, defineConfig({ test: { coverage: { include: ["src/**"] } } }));
+import { node } from "@fozy-labs/js-configs/vitest";
+export default mergeConfig(node, defineConfig({ test: { coverage: { include: ["src/**"] } } }));
 ```
 
 ```bash
@@ -238,43 +238,57 @@ The shared test config adds `types: ["vitest/globals"]` and `noEmit: true`. Use 
 }
 ```
 
+The CLI's scaffolded `ts-check` (`tsc --noEmit`) checks `tsconfig.json`. If that config excludes tests, run `tsc -p tsconfig.test.json` separately or use `"test": "tsc -p tsconfig.test.json && vitest run"`. If tests live outside the build's `rootDir`, widen it in the test config. If tests need Node globals on TypeScript 6, set `"types": ["node", "vitest/globals"]` there.
+
 ## Vitest
 
-Uses `mergeConfig` for deep merge composition — Vitest has no native `extends` mechanism.
+Use **`node`** for libraries and Node.js tests, or **`dom`** for tests that need a DOM. Only `dom` requires `jsdom`. The default import still selects `dom`. The presets require Vitest 5 and use Vite 8's resolver; for alias support, install `vite@^8` if your project still resolves an older Vite.
 
-**What's included:**
+Both presets enable:
 
 - `globals: true`
-- `environment: "jsdom"`
-- `setupFiles: ["src/__tests__/setup.ts"]`
-- `test.include`: `["src/**/*.test.ts", "src/**/*.test.tsx"]`
-- `coverage.provider: "v8"` with 80% thresholds (statements, branches, functions, lines)
+- `resolve.tsconfigPaths: true`
+- `coverage.provider: "v8"` with 80% thresholds for statements, branches, functions, and lines
 - `coverage.exclude`: test files, index files, type files
 - `pool: "forks"`
 
-**Consumer must add**: `resolve.alias` and `coverage.include` (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)).
+### Composition and migration
+
+For an existing jsdom project, switch to the named `dom` preset and move any setup you still use into the local config:
 
 ```ts
 // vitest.config.ts
 import { defineConfig, mergeConfig } from "vitest/config";
-import { fileURLToPath, URL } from "node:url";
-import sharedConfig from "@fozy-labs/js-configs/vitest";
+import { dom } from "@fozy-labs/js-configs/vitest";
 
 export default mergeConfig(
-  sharedConfig,
+  dom,
   defineConfig({
-    resolve: {
-      alias: {
-        "@": fileURLToPath(new URL("./src", import.meta.url)),
-      },
-    },
     test: {
+      setupFiles: ["src/__tests__/setup.ts"], // only if this file exists
       coverage: {
         include: ["src/**"],
       },
     },
   }),
 );
+```
+
+`mergeConfig` concatenates arrays. The presets leave `test.include` and `setupFiles` unset so Vitest uses its own test discovery and only runs setup files you specify. When migrating, keep any setup you still need as shown above, and set `test.include` explicitly if you relied on the previous `src/**/*.test.ts` and `src/**/*.test.tsx` patterns. `coverage.exclude` remains in the presets so you can append project exclusions without copying the defaults. Choose `coverage.include` for the source you want measured.
+
+### TypeScript path aliases
+
+Define `compilerOptions.paths` in `tsconfig.json`, for example `"paths": { "@/*": ["./src/*"] }`. Vite 8 uses those mappings for test imports and `vi.mock()` without a manual `resolve.alias`, `baseUrl`, or an experimental flag.
+
+The importing file must belong to a tsconfig that defines or inherits the mapping. That includes tests and setup helpers that use aliases. Vite discovers matching `tsconfig.json` files and project references per file. If your build config excludes tests and Vite cannot discover the right config, Vite 8.3+ lets you point `vitest.config.ts` at it explicitly with `tsconfig: "./tsconfig.vitest.json"` alongside `test`. The resolver config can include both source and test files while leaving the build config's exclusions in place:
+
+```jsonc
+// tsconfig.vitest.json
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "tests"],
+  "exclude": ["node_modules", "dist"]
+}
 ```
 
 ## CLI
@@ -319,12 +333,12 @@ export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react] }
 ### Change Vitest coverage thresholds
 
 ```ts
+import { defineConfig, mergeConfig } from "vitest/config";
+import { node } from "@fozy-labs/js-configs/vitest";
+
 export default mergeConfig(
-  sharedConfig,
+  node,
   defineConfig({
-    resolve: {
-      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
-    },
     test: {
       coverage: {
         include: ["src/lib/**", "src/utils/**"],
@@ -374,7 +388,6 @@ The ESLint base preset infers `tsconfigRootDir` from the consumer's config direc
 
 | Setting | Reason |
 |---------|--------|
-| `resolve.alias` | Vitest/Vite resolves alias paths relative to the config file location — would resolve to `node_modules/@fozy-labs/js-configs/src/` |
 | `coverage.include` | Entirely project-specific (`src/common/**` vs `src/core/**`) — no shared default is meaningful |
 | `paths` / `rootDir` / `outDir` | TypeScript resolves these relative to the tsconfig file — would resolve incorrectly from `node_modules` |
 | `include` / `exclude` | TypeScript `extends` **overwrites** (not merges) these arrays — consumer values would silently disappear |
@@ -386,13 +399,14 @@ These packages must be installed by the consumer — they are not bundled with o
 | Package | Purpose |
 |---------|---------|
 | `@vitest/coverage-v8` | V8 coverage provider (install the same version as Vitest) |
-| `jsdom` | DOM environment for Vitest tests |
+| `jsdom` | Required for the Vitest `dom` preset |
 | `jiti` | ESLint's default loader for TypeScript config files; optional when using native TypeScript config loading |
 
 Install alongside:
 
 ```bash
-npm install -D @vitest/coverage-v8 jsdom jiti
+npm install -D @vitest/coverage-v8 jiti
+npm install -D jsdom # only for the dom preset
 ```
 
 ## Semver Policy

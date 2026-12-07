@@ -1,9 +1,10 @@
-const config = {
+import type { ViteUserConfig } from "vitest/config";
+
+export const node = {
+    resolve: { tsconfigPaths: true },
     test: {
         globals: true,
-        environment: "jsdom",
-        setupFiles: ["src/__tests__/setup.ts"],
-        include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+        environment: "node",
         coverage: {
             provider: "v8",
             exclude: [
@@ -21,6 +22,11 @@ const config = {
         },
         pool: "forks",
     },
-} as const;
+} satisfies ViteUserConfig;
 
-export default config;
+export const dom = {
+    ...node,
+    test: { ...node.test, environment: "jsdom" },
+} satisfies ViteUserConfig;
+
+export default dom;

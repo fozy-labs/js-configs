@@ -617,6 +617,9 @@ exports[`Config snapshots > prettier config matches snapshot 1`] = `
 
 exports[`Config snapshots > vitest config matches snapshot 1`] = `
 {
+  "resolve": {
+    "tsconfigPaths": true,
+  },
   "test": {
     "coverage": {
       "exclude": [
@@ -633,16 +636,9 @@ exports[`Config snapshots > vitest config matches snapshot 1`] = `
         "statements": 80,
       },
     },
-    "environment": "jsdom",
+    "environment": "node",
     "globals": true,
-    "include": [
-      "src/**/*.test.ts",
-      "src/**/*.test.tsx",
-    ],
     "pool": "forks",
-    "setupFiles": [
-      "src/__tests__/setup.ts",
-    ],
   },
 }
 `;
