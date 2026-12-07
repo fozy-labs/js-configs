@@ -7,8 +7,9 @@ import { ESLint } from "eslint";
 import * as prettier from "prettier";
 
 import { defineConfig } from "../eslint/index.js";
-import prettierConfig from "../prettier/index.js";
-import fsdPrettierConfig from "../prettier/fsd.js";
+import prettierConfig, {
+    defineConfig as definePrettierConfig,
+} from "../prettier/index.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
@@ -57,10 +58,10 @@ describe("Prettier integration", () => {
             resolve(prettierFixture, "fsd-imports.ts"),
             "utf-8",
         );
-        const output = await prettier.format(input, {
-            ...fsdPrettierConfig,
-            parser: "typescript",
-        });
+        const output = await prettier.format(
+            input,
+            definePrettierConfig({ fsd: true }, { parser: "typescript" }),
+        );
 
         expect(output).toBe(`import fs from "node:fs";
 

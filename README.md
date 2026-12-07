@@ -19,9 +19,11 @@ import { defineConfig } from "@fozy-labs/js-configs/eslint";
 export default defineConfig();
 ```
 
-```jsonc
-// package.json — zero-config Prettier
-{ "prettier": "@fozy-labs/js-configs/prettier" }
+```ts
+// prettier.config.ts (Prettier >=3.5, Node.js >=22.18 with type stripping enabled)
+import { defineConfig } from "@fozy-labs/js-configs/prettier";
+
+export default defineConfig();
 ```
 
 ```jsonc
@@ -136,9 +138,45 @@ export default defineConfig({ react: true, fsd: true }, {
 
 The shared config resolves the import-sorting plugin to an absolute path from its own dependencies. pnpm consumers do not need a `publicHoistPattern` entry or a direct dependency for this plugin.
 
-### Zero-config (recommended)
+### TypeScript config
 
-Add to `package.json`:
+```ts
+// prettier.config.ts
+import { defineConfig } from "@fozy-labs/js-configs/prettier";
+
+export default defineConfig();
+```
+
+For `prettier.config.ts`, use Prettier 3.5 or later and Node.js 22.18 or later with type stripping enabled. For older setups supported by the package, use the same code in `prettier.config.mjs`, or in `prettier.config.js` with `"type": "module"`. The package's Prettier peer range remains `^3.0.0`.
+
+### Feature-Sliced Design import order
+
+```ts
+// prettier.config.ts
+import { defineConfig } from "@fozy-labs/js-configs/prettier";
+
+export default defineConfig({ fsd: true });
+```
+
+FSD changes only `importOrder`: builtins → third-party → FSD aliases → parent-relative → sibling-relative. The `@/` layers are sorted top-down (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) in a single block to keep import lists compact.
+
+### Overrides and extra plugins
+
+```ts
+// prettier.config.ts
+import { defineConfig } from "@fozy-labs/js-configs/prettier";
+
+export default defineConfig(
+  { fsd: true },
+  { printWidth: 100, plugins: ["prettier-plugin-tailwindcss"] },
+);
+```
+
+`defineConfig(options?: PrettierConfigOptions, ...overrides: PrettierConfig[])` merges overrides shallowly in order, so the last supplied value wins. `importOrder` replaces the entire import order, and Prettier's per-file `overrides` array is also replaced as a whole. Top-level `plugins` are appended in argument order, with the shared import sorter first. Install extra plugins in your project and keep `prettier-plugin-tailwindcss` last, as required by Tailwind.
+
+### Zero-config base
+
+For the base config without a config file, add to `package.json`:
 
 ```json
 {
@@ -146,38 +184,7 @@ Add to `package.json`:
 }
 ```
 
-### Import + override
-
-```js
-// prettier.config.mjs
-import sharedConfig from "@fozy-labs/js-configs/prettier";
-
-export default {
-  ...sharedConfig,
-};
-```
-
-To add another plugin, install it in your project and append it to `sharedConfig.plugins` so import sorting stays enabled:
-
-```js
-// prettier.config.mjs
-import sharedConfig from "@fozy-labs/js-configs/prettier";
-
-export default {
-  ...sharedConfig,
-  plugins: [...sharedConfig.plugins, "prettier-plugin-tailwindcss"],
-};
-```
-
-### Feature-Sliced Design import order
-
-```json
-{
-  "prettier": "@fozy-labs/js-configs/prettier/fsd"
-}
-```
-
-The FSD profile inherits the base Prettier options and changes only `importOrder`: builtins → third-party → FSD aliases → parent-relative → sibling-relative. The `@/` layers are sorted top-down (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) in a single block to keep import lists compact.
+The package-name string and the ESM default import still load the base config. To migrate from `@fozy-labs/js-configs/prettier/fsd`, remove the old `prettier` key or import and use `defineConfig({ fsd: true })` in your config file.
 
 ## TypeScript
 
@@ -333,14 +340,13 @@ export default mergeConfig(
 
 ### Override Prettier option
 
-```js
-import sharedConfig from "@fozy-labs/js-configs/prettier";
+```ts
+import { defineConfig } from "@fozy-labs/js-configs/prettier";
 
-export default {
-  ...sharedConfig,
+export default defineConfig({}, {
   printWidth: 100,
   singleQuote: true,
-};
+});
 ```
 
 ## What's NOT in the Shared Config
