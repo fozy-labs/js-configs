@@ -23,6 +23,11 @@
             "require": "./dist/prettier/config.cjs",
             "types": "./dist/prettier/index.d.ts"
         },
+        "./prettier/fsd": {
+            "import": "./dist/prettier/fsd.js",
+            "require": "./dist/prettier/fsd.cjs",
+            "types": "./dist/prettier/fsd.d.ts"
+        },
         "./typescript": "./typescript/tsconfig.base.json",
         "./typescript/test": "./typescript/tsconfig.test.json",
         "./vitest": {

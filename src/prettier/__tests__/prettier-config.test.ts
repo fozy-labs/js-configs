@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 
 import config from "../index.js";
+import fsdConfig from "../fsd.js";
 
 describe("Prettier shared config", () => {
     // T6: Config shape
@@ -19,5 +20,13 @@ describe("Prettier shared config", () => {
         expect(config.plugins).toEqual([
             require.resolve("@ianvs/prettier-plugin-sort-imports"),
         ]);
+    });
+
+    it("inherits all base options except importOrder", () => {
+        expect(fsdConfig).toEqual({
+            ...config,
+            importOrder: fsdConfig.importOrder,
+        });
+        expect(fsdConfig.importOrder).not.toEqual(config.importOrder);
     });
 });

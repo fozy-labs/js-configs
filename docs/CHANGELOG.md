@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Opt-in Prettier profile (`@fozy-labs/js-configs/prettier/fsd`) with top-down Feature-Sliced Design import sorting and the base formatting options.
 - Support for TypeScript 6 and Vitest 5 alongside TypeScript 5 and Vitest 4 (peer ranges `^5.0.0 || ^6.0.0` and `^4.0.0 || ^5.0.0`). The shared TypeScript configs are unchanged; the README describes project-level migration steps (`baseUrl` removal, explicit `rootDir` and `types`).
 - Development toolchain: TypeScript 6, Vitest 5, jsdom 31, ESLint 10.
 

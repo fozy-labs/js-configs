@@ -8,6 +8,7 @@ import * as prettier from "prettier";
 
 import eslintConfig from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
+import fsdPrettierConfig from "../prettier/fsd.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
@@ -94,6 +95,34 @@ describe("ESLint integration", () => {
 
 describe("Prettier integration", () => {
     const prettierFixture = resolve(FIXTURES, "prettier-project");
+
+    it("sorts FSD imports top-down in a single layer block", async () => {
+        const input = readFileSync(
+            resolve(prettierFixture, "fsd-imports.ts"),
+            "utf-8",
+        );
+        const output = await prettier.format(input, {
+            ...fsdPrettierConfig,
+            parser: "typescript",
+        });
+
+        expect(output).toBe(`import fs from "node:fs";
+
+import react from "react";
+
+import app from "@/app";
+import subApp from "@/app/providers";
+import page from "@/pages/home";
+import widget from "@/widgets/header";
+import feature from "@/features/auth";
+import user from "@/entities/user";
+import shared from "@/shared/ui";
+
+import parent from "..";
+
+import sibling from "./local";
+`);
+    });
 
     // T22: Unformatted file gets reformatted
     it("reformats unformatted.ts with correct settings", async () => {

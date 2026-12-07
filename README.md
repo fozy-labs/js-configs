@@ -115,6 +115,16 @@ export default {
 };
 ```
 
+### Feature-Sliced Design import order
+
+```json
+{
+  "prettier": "@fozy-labs/js-configs/prettier/fsd"
+}
+```
+
+The FSD profile inherits the base Prettier options and changes only `importOrder`: builtins → third-party → FSD aliases → parent-relative → sibling-relative. The `@/` layers are sorted top-down (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) in a single block to keep import lists compact.
+
 ## TypeScript
 
 **What's included** (13 `compilerOptions`):
