@@ -72,6 +72,27 @@ export default [
 ];
 ```
 
+### Feature-Sliced Design
+
+```ts
+// eslint.config.ts
+import sharedConfig from "@fozy-labs/js-configs/eslint";
+import fsd from "@fozy-labs/js-configs/eslint/fsd";
+
+export default [
+  ...sharedConfig,
+  ...fsd(),
+  { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
+];
+```
+
+`fsd(options?: FsdOptions)` defaults to `srcDir: "src"` (relative to ESLint's working directory) and `alias: "@"` (for `@/…`). In a monorepo, pass an absolute `srcDir`, for example `fsd({ srcDir: resolve(import.meta.dirname, "apps/web/src") })` with `resolve` from `node:path`. Configure the same alias in TypeScript or your bundler.
+
+- `fsd/layer-boundaries`: imports may go down `app` → `pages` → `widgets` → `features` → `entities` → `shared`. Each folder directly under `pages`, `widgets`, `features`, or `entities` is a slice. Imports within a slice are allowed, and `app` and `shared` allow imports between their own segments. Cross-slice imports on the same layer are forbidden, including `@x`.
+- `fsd/public-api`: from outside a slice or the Shared layer, use the slice or segment's `index` entry. For example, `@/entities/user` and `../../shared/ui/index` are allowed; `@/entities/user/model/store` is rejected. `shared/ui` and `shared/lib` may also expose an `index` per component or library, such as `@/shared/ui/button`.
+
+Both rules check literal specifiers in imports, re-exports, dynamic `import()`, and CommonJS `require()`. They classify alias and relative paths under `srcDir`; other aliases and computed specifiers are outside their scope. The base config's test ignores still apply. For broader project-structure checks, see [Steiger](https://github.com/feature-sliced/steiger), the standalone FSD linter.
+
 ## Prettier
 
 **What's included:**

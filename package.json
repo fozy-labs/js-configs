@@ -18,6 +18,10 @@
             "import": "./dist/eslint/index.js",
             "types": "./dist/eslint/index.d.ts"
         },
+        "./eslint/fsd": {
+            "import": "./dist/eslint/fsd.js",
+            "types": "./dist/eslint/fsd.d.ts"
+        },
         "./prettier": {
             "import": "./dist/prettier/index.js",
             "require": "./dist/prettier/config.cjs",
