@@ -242,7 +242,7 @@ The CLI's scaffolded `ts-check` (`tsc --noEmit`) checks `tsconfig.json`. If that
 
 ## Vitest
 
-Use **`node`** for libraries and Node.js tests, or **`dom`** for tests that need a DOM. Only `dom` requires `jsdom`. The default import still selects `dom`. The presets require Vitest 5 and use Vite 8's resolver; for alias support, install `vite@^8` if your project still resolves an older Vite.
+Use **`node`** for libraries and Node.js tests, or **`dom`** for tests that need a DOM. Only `dom` requires `jsdom`. The default import still selects `dom`. The presets require Vitest 5 and use Vite 8's resolver; for alias support in tests, make sure your project resolves Vite ≥ 8.3 (see [TypeScript path aliases](#typescript-path-aliases)).
 
 Both presets enable:
 
@@ -280,16 +280,27 @@ export default mergeConfig(
 
 Define `compilerOptions.paths` in `tsconfig.json`, for example `"paths": { "@/*": ["./src/*"] }`. Vite 8 uses those mappings for test imports and `vi.mock()` without a manual `resolve.alias`, `baseUrl`, or an experimental flag.
 
-The importing file must belong to a tsconfig that defines or inherits the mapping. That includes tests and setup helpers that use aliases. Vite discovers matching `tsconfig.json` files and project references per file. If your build config excludes tests and Vite cannot discover the right config, Vite 8.3+ lets you point `vitest.config.ts` at it explicitly with `tsconfig: "./tsconfig.vitest.json"` alongside `test`. The resolver config can include both source and test files while leaving the build config's exclusions in place:
+Vite applies the mapping only to files that belong to the tsconfig it discovers (the nearest `tsconfig.json` and its project references). The recommended `tsconfig.json` excludes tests, so aliases in tests and setup helpers would not resolve. Point Vite at the existing [`tsconfig.test.json`](#tsconfigtestjson) instead (Vite ≥ 8.3) — the same file is used to type-check tests:
 
-```jsonc
-// tsconfig.vitest.json
-{
-  "extends": "./tsconfig.json",
-  "include": ["src", "tests"],
-  "exclude": ["node_modules", "dist"]
-}
+```ts
+// vitest.config.ts
+import { defineConfig, mergeConfig } from "vitest/config";
+import { node } from "@fozy-labs/js-configs/vitest";
+
+export default mergeConfig(
+  node,
+  defineConfig({
+    tsconfig: "./tsconfig.test.json",
+    test: {
+      coverage: {
+        include: ["src/**"],
+      },
+    },
+  }),
+);
 ```
+
+Source files imported by the tests resolve their aliases through the same config, so `tsconfig.test.json` can keep including only test files. Do not add `references` from `tsconfig.json` to `tsconfig.test.json` for this: `tsc` then requires `composite` and rejects `noEmit` in the referenced config.
 
 ## CLI
 
