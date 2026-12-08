@@ -60,6 +60,55 @@ describe("React ESLint config", () => {
         expect(result.messages).toEqual([]);
     });
 
+    it.each([
+        { extension: "js", returnValue: "null" },
+        { extension: "jsx", returnValue: "<div />" },
+    ])(
+        "reports conditional hooks in .$extension without allowJs",
+        async ({ extension, returnValue }) => {
+            const lint = new ESLint({
+                cwd,
+                overrideConfigFile: true,
+                overrideConfig: defineConfig(
+                    { extends: [configs.base, configs.react] },
+                    {
+                        languageOptions: {
+                            parserOptions: { tsconfigRootDir: cwd },
+                        },
+                    },
+                ),
+            });
+            const [result] = await lint.lintText(
+                `import { useState } from "react";
+
+                export default function Toggle({ enabled }) {
+                    if (enabled) {
+                        useState(false);
+                    }
+
+                    return ${returnValue};
+                }`,
+                { filePath: `src/shared/ui/Toggle.${extension}` },
+            );
+
+            expect(
+                result.messages.map(({ ruleId, message, severity }) => ({
+                    ruleId,
+                    message,
+                    severity,
+                })),
+            ).toEqual([
+                {
+                    ruleId: "react-hooks/rules-of-hooks",
+                    message: expect.stringContaining(
+                        '"useState" is called conditionally',
+                    ),
+                    severity: 2,
+                },
+            ]);
+        },
+    );
+
     it("checks custom hooks in .ts and scopes Fast Refresh to JSX and TSX", async () => {
         const file = "src/shared/ui/useToggle.ts";
         const [result] = await eslint.lintFiles(file);

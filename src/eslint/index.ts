@@ -31,6 +31,7 @@ function getBaseConfig(): Linter.Config[] {
 
         {
             name: "@fozy-labs/js-configs/parser",
+            files: ["**/*.{ts,tsx,cts,mts}"],
             languageOptions: {
                 parserOptions: {
                     projectService: true,
