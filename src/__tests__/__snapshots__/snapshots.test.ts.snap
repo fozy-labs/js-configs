@@ -568,9 +568,9 @@ exports[`Config snapshots > prettier config matches snapshot 1`] = `
     "",
     "^@/(.*)$",
     "",
-    "^\\.\\./(.*)",
+    "^\\.\\.(/|$)",
     "",
-    "^\\./(.*)$",
+    "^\\.(/|$)",
   ],
   "importOrderParserPlugins": [
     "typescript",
