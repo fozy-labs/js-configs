@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Named Prettier `base` and `fsd` config objects. `fsd` adds top-down Feature-Sliced Design import sorting; the default export and `package.json` string still load the base config.
 - ESLint `configs.fsd` checks Feature-Sliced Design layer boundaries and public APIs for alias and relative imports. Override its source directory and alias with `settings.fsd`.
 - ESLint `configs.react` enables recommended React Hooks rules and Vite Fast Refresh checks.
-- Named Vitest `node` and `dom` presets. Both enable Vite 8's native `resolve.tsconfigPaths`, so aliases can be declared once in TypeScript.
+- Named Vitest `node` and `dom` presets. Both enable Vite 8's native `resolve.tsconfigPaths`, so aliases can be declared once in TypeScript. Projects whose `tsconfig.json` excludes tests point Vite at `tsconfig.test.json` with the `tsconfig` option (Vite ≥ 8.3).
 - Support for TypeScript 6 alongside TypeScript 5 (peer range `^5.0.0 || ^6.0.0`). The shared TypeScript configs are unchanged; the README describes project-level migration steps (`baseUrl` removal, explicit `rootDir` and `types`).
 - Development toolchain: TypeScript 6, Vitest 5, jsdom 31, ESLint 10.
 
