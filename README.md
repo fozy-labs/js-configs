@@ -53,7 +53,7 @@ Use `defineConfig` from `eslint/config` with the presets in `fozy.configs`. For 
 - `@eslint/js` recommended rules
 - `typescript-eslint` strict rules
 - 6 custom rule overrides (`no-explicit-any` off, `no-non-null-assertion` off, `no-extraneous-class` off, `no-dynamic-delete` off, `no-invalid-void-type` off, `no-unused-vars` with `^_` ignore patterns)
-- `projectService: true` for typed linting
+- `projectService: true` for `.ts`, `.tsx`, `.mts`, and `.cts`. ESLint can lint JavaScript and JSX without enabling `allowJs` in `tsconfig.json`.
 - `eslint-config-prettier` compatibility layer
 
 `eslint-config-prettier` is last in `base`. The React and FSD presets do not enable conflicting formatting rules. As with other ESLint flat configs, your later config objects can override earlier settings and rules.
