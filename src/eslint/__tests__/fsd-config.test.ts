@@ -78,6 +78,20 @@ describe("FSD ESLint config", () => {
         },
     );
 
+    it("accepts a Shared submodule whose public API is a declaration file", async () => {
+        const [result] = await eslint.lintText(
+            [
+                'import type { Contract } from "@/shared/lib/contracts";',
+                'import type { Contract as Same } from "../../../shared/lib/contracts";',
+                'import type { Contract as Index } from "@/shared/lib/contracts/index";',
+                "export type { Contract, Same, Index };",
+            ].join("\n"),
+            { filePath: "src/features/sign-in/ui/allowed.ts" },
+        );
+
+        expect(result.messages).toEqual([]);
+    });
+
     it("checks aliased and relative imports, re-exports, and TypeScript module references", async () => {
         const [result] = await eslint.lintFiles(
             "src/features/sign-in/ui/forbidden.ts",
