@@ -51,6 +51,33 @@ describe("FSD ESLint config", () => {
         expect(results.flatMap(({ messages }) => messages)).toEqual([]);
     });
 
+    it.each(["entities/account", "shared/ui/badge"])(
+        "rejects imports shadowed by a file at %s and allows explicit directory entries",
+        async (target) => {
+            const [result] = await eslint.lintText(
+                [
+                    `import "@/${target}";`,
+                    `import "../../../${target}";`,
+                    `import "@/${target}/index";`,
+                    `import "../../../${target}/index";`,
+                    `import "@/${target}/";`,
+                    `import "../../../${target}/";`,
+                    `import "@/${target}/.";`,
+                    `import "../../../${target}/.";`,
+                ].join("\n"),
+                { filePath: "src/features/sign-in/ui/allowed.ts" },
+            );
+
+            expect(
+                result.messages.map(({ ruleId, line }) => ({ ruleId, line })),
+            ).toEqual([
+                { ruleId: "fsd/public-api", line: 1 },
+                { ruleId: "fsd/public-api", line: 2 },
+                { ruleId: "fsd/public-api", line: 7 },
+            ]);
+        },
+    );
+
     it("checks aliased and relative imports, re-exports, and TypeScript module references", async () => {
         const [result] = await eslint.lintFiles(
             "src/features/sign-in/ui/forbidden.ts",

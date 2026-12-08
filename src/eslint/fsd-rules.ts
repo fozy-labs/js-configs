@@ -5,6 +5,8 @@ import type { ESLint, Rule } from "eslint";
 import type { FsdSettings } from "./fsd.js";
 
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"];
+// TypeScript tries these files before a directory index for a bare module path.
+const implicitExtensions = [".ts", ".tsx", ".d.ts", ".js", ".jsx"];
 const indexFiles = [
     "index.js",
     "index.jsx",
@@ -34,6 +36,7 @@ interface Dependency {
     from: Location;
     to: Location;
     target: string;
+    directoryOnly: boolean;
     aliasPrefix: string;
 }
 
@@ -89,7 +92,18 @@ function checkImports(
         const target = aliased ? join(root, path) : resolve(directory, path);
         const to = classify(relative(root, target));
         if (to.rank !== -1)
-            check({ node, specifier, from, to, target, aliasPrefix });
+            check({
+                node,
+                specifier,
+                from,
+                to,
+                target,
+                // TS normalizes dot segments during alias substitution.
+                directoryOnly:
+                    path.endsWith("/") ||
+                    (!aliased && /(?:^|\/)\.{1,2}$/.test(path)),
+                aliasPrefix,
+            });
     };
 
     return {
@@ -145,6 +159,15 @@ const layerBoundaries: Rule.RuleModule = {
     },
 };
 
+function isFile(path: string) {
+    try {
+        return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+    } catch {
+        // An inaccessible or invalid path is not a known entry point.
+        return false;
+    }
+}
+
 function hasSharedSubmoduleEntry(
     { layer, unit, rest }: Location,
     target: string,
@@ -153,9 +176,7 @@ function hasSharedSubmoduleEntry(
     const [submodule, index, ...deeper] = rest;
     if (!submodule || deeper.length || (index && !isIndex(index))) return false;
     const directory = index ? dirname(target) : target;
-    return indexFiles.some((file) =>
-        statSync(join(directory, file), { throwIfNoEntry: false })?.isFile(),
-    );
+    return indexFiles.some((file) => isFile(join(directory, file)));
 }
 
 const publicApi: Rule.RuleModule = {
@@ -165,12 +186,22 @@ const publicApi: Rule.RuleModule = {
         messages: {
             deep: 'Import "{{specifier}}" through the public API at "{{entry}}".',
             layer: 'Import a public API from "{{layer}}" instead of the layer root ("{{specifier}}").',
+            shadowed:
+                'Import "{{specifier}}" through an explicit public index. A sibling file takes precedence over the directory.',
         },
     },
     create(context) {
         return checkImports(
             context,
-            ({ node, specifier, from, to, target, aliasPrefix }) => {
+            ({
+                node,
+                specifier,
+                from,
+                to,
+                target,
+                directoryOnly,
+                aliasPrefix,
+            }) => {
                 if (to.layer === "app") return;
                 if (
                     from.layer === to.layer &&
@@ -190,12 +221,25 @@ const publicApi: Rule.RuleModule = {
                     });
                     return;
                 }
+                const explicitIndex = isIndex(to.rest.at(-1) ?? "");
                 if (
                     to.rest.length === 0 ||
-                    (to.rest.length === 1 && isIndex(to.rest[0]))
-                )
+                    (to.rest.length === 1 && explicitIndex) ||
+                    hasSharedSubmoduleEntry(to, target)
+                ) {
+                    if (
+                        !explicitIndex &&
+                        !directoryOnly &&
+                        implicitExtensions.some((ext) => isFile(target + ext))
+                    ) {
+                        context.report({
+                            node,
+                            messageId: "shadowed",
+                            data: { specifier },
+                        });
+                    }
                     return;
-                if (hasSharedSubmoduleEntry(to, target)) return;
+                }
 
                 context.report({
                     node,
