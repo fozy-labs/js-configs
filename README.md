@@ -56,7 +56,7 @@ Use `defineConfig` from `eslint/config` with the presets in `fozy.configs`. For 
 
 ### Monorepos and custom config filenames
 
-With ESLint 10, each package can have its own `eslint.config.*`. Run ESLint from the workspace root without configuring paths: ESLint finds each linted file's config, and the presets infer that config file's directory when accessed. They use it for the TypeScript project service and the default FSD source directory (`src/`).
+With ESLint 10, each package can have its own `eslint.config.*`. Run ESLint from the workspace root without configuring paths: ESLint finds each linted file's config, and the presets infer that config file's directory when accessed. They use it for the TypeScript project service and the default FSD source directory (`src/`). Packages may also share one config through symlinked `eslint.config.*` files: the FSD rules resolve `srcDir` from the package where ESLint found the link.
 
 For a custom filename (such as `eslint --config custom.mjs`), set `tsconfigRootDir` and, if using FSD, an absolute `settings.fsd.srcDir` explicitly:
 

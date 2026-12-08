@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The shared Prettier config can now be loaded from `package.json` (`"prettier": "@fozy-labs/js-configs/prettier"`) by Prettier 3.0, which resolves configs through CommonJS (new `require` export condition).
 - The shared Prettier config resolves its import-sorting plugin from its own dependencies, so pnpm projects can sort imports without hoisting the plugin or declaring it directly.
 - The base Prettier import order now groups bare `".."` and `"."` imports with parent and sibling imports instead of third-party packages. Files with such imports are reordered on the next format.
+- The FSD rules no longer skip packages whose `eslint.config.js`/`.mjs` is a symlink to a shared config. Node loads such configs through their real path, so `srcDir` is now resolved from the package where ESLint found the link.
 - `fsd/public-api` reports imports that resolve to a sibling source file instead of the slice, Shared segment, or Shared submodule index.
 - `fsd/public-api` accepts `shared/ui` and `shared/lib` submodules whose public API is an `index.d.ts` declaration file.
 

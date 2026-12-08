@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ESLint, Rule } from "eslint";
@@ -7,6 +7,15 @@ import type { FsdSettings } from "./fsd.js";
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"];
 // TypeScript tries these files before a directory index for a bare module path.
 const implicitExtensions = [".ts", ".tsx", ".d.ts", ".js", ".jsx"];
+// ESLint 10's config file names, in its lookup order.
+const configFiles = [
+    "eslint.config.js",
+    "eslint.config.mjs",
+    "eslint.config.cjs",
+    "eslint.config.ts",
+    "eslint.config.mts",
+    "eslint.config.cts",
+];
 const indexFiles = [
     "index.js",
     "index.jsx",
@@ -56,19 +65,46 @@ function importPath(node: Rule.Node) {
         return node.quasis[0].value.cooked;
 }
 
+function realPath(path: string) {
+    try {
+        return realpathSync(path);
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Node loads eslint.config.js/.mjs through its real path, so a config shared via
+ * symlinks infers the symlink target's directory. ESLint itself uses the nearest
+ * config above the linted file; if that config resolves to the inferred one, use
+ * the directory where ESLint found it.
+ */
+function getConfigDir(filename: string, inferredDir: string) {
+    const inferred = realPath(inferredDir);
+    for (let dir = dirname(filename); ; dir = dirname(dir)) {
+        const config = configFiles
+            .map((name) => join(dir, name))
+            .find((file) => isFile(file));
+        if (config) {
+            const target = realPath(config);
+            return target && dirname(target) === inferred ? dir : inferredDir;
+        }
+        if (dirname(dir) === dir) return inferredDir;
+    }
+}
+
 function checkImports(
     context: Rule.RuleContext,
     check: (dependency: Dependency) => void,
 ): Rule.RuleListener {
     const settings = context.settings.fsd as
         (FsdSettings & { rootDir?: string }) | undefined;
-    const {
-        srcDir = "src",
-        alias = "@",
-        rootDir = context.cwd,
-    } = settings ?? {};
-    const root = resolve(rootDir, srcDir);
     const filename = context.physicalFilename;
+    const { srcDir = "src", alias = "@" } = settings ?? {};
+    const rootDir = settings?.rootDir
+        ? getConfigDir(filename, settings.rootDir)
+        : context.cwd;
+    const root = resolve(rootDir, srcDir);
     const sourcePath = relative(root, filename);
     if (
         isAbsolute(sourcePath) ||
