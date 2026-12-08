@@ -87,6 +87,34 @@ import sibling from "./local";
 `);
     });
 
+    it("groups bare parent and current-directory imports with relative imports", async () => {
+        const output = await prettier.format(
+            [
+                'import local from ".";',
+                'import sibling from "./local";',
+                'import parent from "..";',
+                'import shared from "@/shared/ui";',
+                'import react from "react";',
+                'import nested from "../lib";',
+                'import fs from "node:fs";',
+            ].join("\n"),
+            { ...prettierConfig, parser: "typescript" },
+        );
+
+        expect(output).toBe(`import fs from "node:fs";
+
+import react from "react";
+
+import shared from "@/shared/ui";
+
+import parent from "..";
+import nested from "../lib";
+
+import local from ".";
+import sibling from "./local";
+`);
+    });
+
     // T22: Unformatted file gets reformatted
     it("reformats unformatted.ts with correct settings", async () => {
         const input = readFileSync(

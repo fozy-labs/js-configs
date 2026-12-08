@@ -3,9 +3,6 @@ import { isAbsolute } from "node:path";
 import { configs } from "../eslint/index.js";
 import prettierConfig from "../prettier/index.js";
 import { node as vitestNode } from "../vitest/index.js";
-import { editorconfigTemplate } from "../cli/templates/editorconfig.js";
-import { gitignoreTemplate } from "../cli/templates/gitignore.js";
-import { prettierignoreTemplate } from "../cli/templates/prettierignore.js";
 
 describe("Config snapshots", () => {
     // T15: ESLint config snapshot (serializable subset)
@@ -37,14 +34,5 @@ describe("Config snapshots", () => {
     // T17: Vitest config snapshot
     it("vitest config matches snapshot", () => {
         expect(vitestNode).toMatchSnapshot();
-    });
-
-    // T18: CLI templates snapshot
-    it("CLI templates match snapshot", () => {
-        expect({
-            editorconfig: editorconfigTemplate,
-            gitignore: gitignoreTemplate,
-            prettierignore: prettierignoreTemplate,
-        }).toMatchSnapshot();
     });
 });

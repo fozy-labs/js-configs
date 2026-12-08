@@ -1,6 +1,6 @@
 # @fozy-labs/js-configs
 
-Shared ESLint, Prettier, TypeScript, Vitest, and EditorConfig configurations for fozy-labs packages.
+Shared ESLint, Prettier, TypeScript, and Vitest configurations for fozy-labs packages.
 
 <!-- badges -->
 
@@ -37,10 +37,6 @@ export default base;
 import { defineConfig, mergeConfig } from "vitest/config";
 import { node } from "@fozy-labs/js-configs/vitest";
 export default mergeConfig(node, defineConfig({ test: { coverage: { include: ["src/**"] } } }));
-```
-
-```bash
-npx js-configs init          # generates .editorconfig, .gitignore, .prettierignore + npm scripts
 ```
 
 ## ESLint
@@ -238,7 +234,7 @@ The shared test config adds `types: ["vitest/globals"]` and `noEmit: true`. Use 
 }
 ```
 
-The CLI's scaffolded `ts-check` (`tsc --noEmit`) checks `tsconfig.json`. If that config excludes tests, run `tsc -p tsconfig.test.json` separately or use `"test": "tsc -p tsconfig.test.json && vitest run"`. If tests live outside the build's `rootDir`, widen it in the test config. If tests need Node globals on TypeScript 6, set `"types": ["node", "vitest/globals"]` there.
+A `tsc --noEmit` check of `tsconfig.json` skips tests if that config excludes them. In that case, run `tsc -p tsconfig.test.json` separately or use `"test": "tsc -p tsconfig.test.json && vitest run"`. If tests live outside the build's `rootDir`, widen it in the test config. If tests need Node globals on TypeScript 6, set `"types": ["node", "vitest/globals"]` there.
 
 ## Vitest
 
@@ -301,26 +297,6 @@ export default mergeConfig(
 ```
 
 Source files imported by the tests resolve their aliases through the same config, so `tsconfig.test.json` can keep including only test files. Do not add `references` from `tsconfig.json` to `tsconfig.test.json` for this: `tsc` then requires `composite` and rejects `noEmit` in the referenced config.
-
-## CLI
-
-```bash
-npx js-configs init [--force]
-```
-
-Generates dot files from canonical templates and scaffolds npm scripts in `package.json`.
-
-**Files generated:**
-
-| File | Contents |
-|------|----------|
-| `.editorconfig` | `indent_style: space`, `indent_size: 4`, LF, UTF-8, special rules for `*.md` and `*.{json,yml,yaml}` |
-| `.gitignore` | `node_modules`, `.idea`, `dist`, `*.tsbuildinfo`, `*.obsidian`, `coverage` |
-| `.prettierignore` | `dist/`, `coverage/`, `node_modules/`, `*.md` |
-
-**Scripts scaffolded:** `build`, `build:watch`, `ts-check`, `test`, `test:watch`, `test:coverage`, `lint`, `lint:fix`, `format`, `format:check`
-
-Use `--force` to overwrite existing files and scripts.
 
 ## Override Examples
 
@@ -432,7 +408,6 @@ npm install -D jsdom # only for the dom preset
 | Bump minimum peerDependency version | **major** |
 | Add new config name/metadata | **patch** |
 | Fix incorrect rule configuration | **patch** |
-| Update CLI templates | **minor** |
 
 ## License
 

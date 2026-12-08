@@ -31,10 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The ESLint base preset enables the TypeScript project service only for TypeScript files, so React Hooks rules can check JavaScript and JSX files outside the TS project.
 - The shared Prettier config can now be loaded from `package.json` (`"prettier": "@fozy-labs/js-configs/prettier"`) by Prettier 3.0, which resolves configs through CommonJS (new `require` export condition).
 - The shared Prettier config resolves its import-sorting plugin from its own dependencies, so pnpm projects can sort imports without hoisting the plugin or declaring it directly.
+- The base Prettier import order now groups bare `".."` and `"."` imports with parent and sibling imports instead of third-party packages. Files with such imports are reordered on the next format.
 - `fsd/public-api` reports imports that resolve to a sibling source file instead of the slice, Shared segment, or Shared submodule index.
+- `fsd/public-api` accepts `shared/ui` and `shared/lib` submodules whose public API is an `index.d.ts` declaration file.
 
 ### Removed
 
+- **Breaking:** the `js-configs` CLI (`js-configs init`) and its `.editorconfig`, `.gitignore` and `.prettierignore` templates and npm scripts. Projects that already ran it keep the generated files; copy them from an existing project for new ones.
 - Repository-only: GitHub Actions workflows (CI and tag-triggered npm publish), Dependabot configuration and AI-assistant instructions (`.github/`), and internal design notes (`.thoughts/`). The published package is unaffected. Releases are now built and published manually.
 
 ## [0.1.3] - 2026-03-20

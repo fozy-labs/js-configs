@@ -16,6 +16,7 @@ const indexFiles = [
     "index.tsx",
     "index.cts",
     "index.mts",
+    "index.d.ts",
 ];
 
 function isIndex(name: string) {
