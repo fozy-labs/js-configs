@@ -146,13 +146,3 @@ Both presets enable globals and use fork workers. When you run with `--coverage`
 ### TypeScript path aliases
 
 For aliases in test imports and `vi.mock()`, use Vite 8.3+ with `compilerOptions.paths`. Both presets enable `resolve.tsconfigPaths`. If `tsconfig.json` excludes tests, add `tsconfig: "./tsconfig.test.json"` at the top level of `vitest.config.ts` (next to `test`). Include test setup files that use aliases in that tsconfig too.
-
-## Semver Policy
-
-- **Major:** remove a lint rule, change its severity or options, change Prettier options or TypeScript compiler options, or raise a minimum peer dependency version.
-- **Minor:** add a lint rule.
-- **Patch:** add a config name or metadata, or fix an incorrect rule configuration.
-
-## License
-
-[MIT](LICENSE)
