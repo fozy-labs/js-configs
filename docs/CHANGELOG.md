@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Changed
 
 - **Breaking:** the shared ESLint config now requires ESLint 10 (`@eslint/js` 10); the `eslint` peer range is `^10.0.0`. Its recommended preset adds `no-unassigned-vars`, `no-useless-assignment` and `preserve-caught-error` as errors, which can report new problems in consumer code. ESLint 10 only loads flat config and looks it up relative to each linted file.
@@ -94,7 +96,8 @@ _Tagged in git but not published to npm. The changes are included in 0.1.3._
 - Semver policy: additions are minor, changes and removals are major (see "Semver Policy" in the README).
 - Peer dependency ranges use `^major.0.0`.
 
-[Unreleased]: https://github.com/fozy-labs/js-configs/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/fozy-labs/js-configs/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/fozy-labs/js-configs/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/fozy-labs/js-configs/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/fozy-labs/js-configs/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/fozy-labs/js-configs/compare/56f5adb...v0.1.1
