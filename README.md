@@ -2,61 +2,44 @@
 
 Shared ESLint, Prettier, TypeScript, and Vitest configurations for fozy-labs packages.
 
-<!-- badges -->
-
-## Quick Start
+## Install
 
 ```bash
-npm install -D @fozy-labs/js-configs eslint@^10 prettier@^3 typescript@^6 vitest@^5 vite@^8 @vitest/coverage-v8@^5 jiti
+npm install -D @fozy-labs/js-configs eslint@^10 prettier@^3 typescript@^6 vitest@^5
 ```
 
-The shared ESLint config requires ESLint 10 and Node.js `^22.13.0 || >=24.0.0`. If you use jsdom 31, its Node.js range is `^22.22.2 || ^24.15.0 || >=26.0.0`.
+Node.js `^22.13.0 || >=24.0.0` is required. TypeScript 5 is also supported.
 
-```ts
-// eslint.config.ts
+## ESLint
+
+```js
+// eslint.config.mjs
 import { defineConfig } from "eslint/config";
 import fozy from "@fozy-labs/js-configs/eslint";
 
 export default defineConfig({ extends: [fozy.configs.base] });
 ```
 
-```ts
-// prettier.config.ts (Prettier >=3.5, Node.js >=22.18 with type stripping enabled)
-import { base } from "@fozy-labs/js-configs/prettier";
+`base` uses ESLint's recommended rules, typescript-eslint's strict rules, and `eslint-config-prettier`. The TypeScript project service runs only for TypeScript files. The preset ignores `dist/`, `coverage/`, `node_modules/`, `**/*.test.ts`, `**/*.test.tsx`, and `src/__tests__/**`.
 
-export default base;
-```
+Add `fozy.configs.react`, `fozy.configs.fsd`, or both after `base` in `extends`. Pass additional config objects to `defineConfig` after the presets to override rules. For `eslint.config.ts`, install `jiti` unless you use ESLint's native TypeScript config loading.
 
-```jsonc
-// tsconfig.json
-{ "extends": "@fozy-labs/js-configs/typescript", "compilerOptions": { "rootDir": "./src", "outDir": "./dist" }, "include": ["src/**/*"] }
-```
+### React
 
-```ts
-// vitest.config.ts
-import { defineConfig, mergeConfig } from "vitest/config";
-import { node } from "@fozy-labs/js-configs/vitest";
-export default mergeConfig(node, defineConfig({ test: { coverage: { include: ["src/**"] } } }));
-```
+`react` enables the recommended React Hooks rules for JSX/TSX and for JS/TS under `src/`. It also enables `react-refresh/only-export-components` with Vite defaults for JSX/TSX. For TanStack Router routes handled by its Vite plugin, add a file-specific rule override with `extraHOCs: ["createFileRoute", "createRootRoute"]`, `allowConstantExport: true`, and `allowCompoundComponents: true`.
 
-## ESLint
+### Feature-Sliced Design
 
-Use `defineConfig` from `eslint/config` with the presets in `fozy.configs`. For a library, extend `fozy.configs.base`; add `fozy.configs.react`, `fozy.configs.fsd`, or both as needed.
+`fsd` checks alias and relative imports under `src/`, using `@/` by default:
 
-**What's included:**
+- `fsd/layer-boundaries` allows imports down the layer order (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) and within a slice. Cross-slice imports on the same layer are forbidden, including `@x`. Segments in `app` and `shared` can import each other within their layer.
+- `fsd/public-api` requires imports from outside a slice or the Shared layer to go through the public entry. Use `@/entities/user` instead of `@/entities/user/model/store`. If `entities/user.ts` shadows `entities/user/index.ts`, import `@/entities/user/index` explicitly. The same applies to public submodules in `shared/ui` and `shared/lib`.
 
-- Global ignores: `dist/`, `coverage/`, `node_modules/`, `**/*.test.ts`, `**/*.test.tsx`, `src/__tests__/**`
-- `@eslint/js` recommended rules
-- `typescript-eslint` strict rules
-- 6 custom rule overrides (`no-explicit-any` off, `no-non-null-assertion` off, `no-extraneous-class` off, `no-dynamic-delete` off, `no-invalid-void-type` off, `no-unused-vars` with `^_` ignore patterns)
-- `projectService: true` for `.ts`, `.tsx`, `.mts`, and `.cts`. ESLint can lint JavaScript and JSX without enabling `allowJs` in `tsconfig.json`.
-- `eslint-config-prettier` compatibility layer
-
-`eslint-config-prettier` is last in `base`. The React and FSD presets do not enable conflicting formatting rules. As with other ESLint flat configs, your later config objects can override earlier settings and rules.
+Set `settings.fsd` in a later config object to change the defaults, for example `{ settings: { fsd: { srcDir: "app/src", alias: "~" } } }`. Relative `srcDir` paths start at the inferred config directory, falling back to ESLint's working directory. Configure the alias in TypeScript or your bundler too.
 
 ### Monorepos and custom config filenames
 
-With ESLint 10, each package can have its own `eslint.config.*`. Run ESLint from the workspace root without configuring paths: ESLint finds each linted file's config, and the presets infer that config file's directory when accessed. They use it for the TypeScript project service and the default FSD source directory (`src/`). Packages may also share one config through symlinked `eslint.config.*` files: the FSD rules resolve `srcDir` from the package where ESLint found the link.
+ESLint 10 finds `eslint.config.*` per linted file, so you can lint from the workspace root with a config in each package. The presets infer that config's directory for the TypeScript project service and FSD. With symlinked configs, the FSD source directory is relative to the package containing the link.
 
 For a custom filename (such as `eslint --config custom.mjs`), set `tsconfigRootDir` and, if using FSD, an absolute `settings.fsd.srcDir` explicitly:
 
@@ -77,119 +60,11 @@ export default defineConfig(
 
 ### Migrating from 0.1.x
 
-```diff
--import sharedConfig from "@fozy-labs/js-configs/eslint";
--export default [...sharedConfig, { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } }];
-+import { defineConfig } from "eslint/config";
-+import fozy from "@fozy-labs/js-configs/eslint";
-+export default defineConfig({ extends: [fozy.configs.base] });
-```
-
-### Feature-Sliced Design
-
-```ts
-// eslint.config.ts
-import { defineConfig } from "eslint/config";
-import fozy from "@fozy-labs/js-configs/eslint";
-
-export default defineConfig({ extends: [fozy.configs.base, fozy.configs.fsd] });
-```
-
-FSD defaults to `src/` and the `@/` alias. For a different layout, append a flat config object such as `{ settings: { fsd: { srcDir: "app/src", alias: "~" } } }`. The `FsdSettings` type is exported from `@fozy-labs/js-configs/eslint`. ESLint merges these settings with the inferred config directory. An absolute `srcDir` is used directly; a relative path is resolved from the inferred config directory or, if unavailable, ESLint's working directory. Configure the same alias in TypeScript or your bundler.
-
-- `fsd/layer-boundaries`: imports may go down `app` → `pages` → `widgets` → `features` → `entities` → `shared`. Each folder directly under `pages`, `widgets`, `features`, or `entities` is a slice. Imports within a slice are allowed, and `app` and `shared` allow imports between their own segments. Cross-slice imports on the same layer are forbidden, including `@x`.
-- `fsd/public-api`: from outside a slice or the Shared layer, use the slice or segment's `index` entry. For example, `@/entities/user` and `../../shared/ui/index` are allowed; `@/entities/user/model/store` is rejected. If `entities/user.ts` sits next to `entities/user/index.ts`, import `@/entities/user/index`: TypeScript resolves the shorter path to the sibling file. The same check applies to public submodule entries in `shared/ui` and `shared/lib`, such as `@/shared/ui/button`.
-
-Both rules check literal specifiers in imports (including TypeScript import forms), re-exports, dynamic `import()`, and CommonJS `require()`. They classify alias and relative paths under `srcDir`; other aliases and computed specifiers are outside their scope. The base config's test ignores still apply. For broader project-structure checks, see [Steiger](https://github.com/feature-sliced/steiger), the standalone FSD linter.
-
-### React
-
-```ts
-// eslint.config.ts
-import { defineConfig } from "eslint/config";
-import fozy from "@fozy-labs/js-configs/eslint";
-
-export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react] });
-```
-
-For a React app that uses FSD, use `extends: [fozy.configs.base, fozy.configs.react, fozy.configs.fsd]`.
-
-The React preset applies `react-hooks` 7's flat `recommended` config to JSX/TSX and JS/TS under `src/`. It checks hook order and effect dependencies and includes the recommended React Compiler rules (such as purity, immutability, and refs) without requiring the compiler. `react-refresh/only-export-components` uses the Vite preset for JSX/TSX, allowing compatible constant exports and compound components. Both plugins are installed with the package.
-
-`eslint-plugin-react` and `eslint-plugin-jsx-a11y` are omitted because their current peer ranges do not include ESLint 10.
-
-For TanStack Router file routes handled by its Vite HMR plugin, append a route-specific override:
-
-```ts
-import { defineConfig } from "eslint/config";
-import fozy from "@fozy-labs/js-configs/eslint";
-
-export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react, fozy.configs.fsd] }, {
-  files: ["src/**/*.route.tsx"],
-  rules: {
-    "react-refresh/only-export-components": [
-      "error",
-      {
-        allowConstantExport: true,
-        allowCompoundComponents: true,
-        extraHOCs: ["createFileRoute", "createRootRoute"],
-      },
-    ],
-  },
-});
-```
+Replace the old ESLint array spread with `extends: [fozy.configs.base]` inside `defineConfig`. Standard `eslint.config.*` files usually no longer need a manual `tsconfigRootDir`. For other changes, see the [changelog](docs/CHANGELOG.md).
 
 ## Prettier
 
-**What's included:**
-
-- `tabWidth: 4`
-- `printWidth: 120`
-- Import sorting via `@ianvs/prettier-plugin-sort-imports` with grouped import order (builtins → third-party → `@/` alias → relative)
-
-The shared config resolves the import-sorting plugin to an absolute path from its own dependencies. pnpm consumers do not need a `publicHoistPattern` entry or a direct dependency for this plugin.
-
-### TypeScript config
-
-```ts
-// prettier.config.ts
-import { base } from "@fozy-labs/js-configs/prettier";
-
-export default base;
-```
-
-For `prettier.config.ts`, use Prettier 3.5 or later and Node.js 22.18 or later with type stripping enabled. For older setups supported by the package, use the same code in `prettier.config.mjs`, or in `prettier.config.js` with `"type": "module"`. The package's Prettier peer range remains `^3.0.0`.
-
-### Feature-Sliced Design import order
-
-```ts
-// prettier.config.ts
-import { fsd } from "@fozy-labs/js-configs/prettier";
-
-export default fsd;
-```
-
-FSD changes only `importOrder`: builtins → third-party → FSD aliases → parent-relative → sibling-relative. The `@/` layers are sorted top-down (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) in a single block to keep import lists compact.
-
-### Overrides and extra plugins
-
-```ts
-// prettier.config.ts
-import type { Config } from "prettier";
-import { fsd } from "@fozy-labs/js-configs/prettier";
-
-export default {
-  ...fsd,
-  printWidth: 100,
-  plugins: [...fsd.plugins, "prettier-plugin-tailwindcss"],
-} satisfies Config;
-```
-
-Both presets are plain objects with typed import-sorting options. To override a property such as `importOrder`, set it after spreading the preset. To add plugins, spread the preset's `plugins` array first to keep its import sorter. Install extra plugins in your project and keep `prettier-plugin-tailwindcss` last, as required by Tailwind. For an older Prettier version, omit `import type` and `satisfies Config` when using this example in JavaScript.
-
-### Zero-config base
-
-For the base config without a config file, add to `package.json`:
+For the base preset, add this to `package.json`:
 
 ```json
 {
@@ -197,15 +72,22 @@ For the base config without a config file, add to `package.json`:
 }
 ```
 
-The package-name string and the ESM default import still load the base config. If you used the former `@fozy-labs/js-configs/prettier/fsd` subpath, remove the old `prettier` key or import and use the named `fsd` export in your config file.
+`base` sets `tabWidth: 4` and `printWidth: 120` and groups imports by Node built-ins, third-party packages, `@/` aliases, and relative paths. The import sorter ships with the preset; pnpm needs no extra hoisting.
+
+For FSD, use the named `fsd` export in a config file instead of the `package.json` key or the old `/prettier/fsd` subpath. It sorts `@/` imports by layer and separates parent-relative from sibling-relative imports.
+
+```js
+// prettier.config.mjs
+import { fsd } from "@fozy-labs/js-configs/prettier";
+
+export default fsd;
+```
+
+Spread `base` or `fsd` to override options, and spread the preset's `plugins` array before appending plugins so the import sorter stays enabled. Keep `prettier-plugin-tailwindcss` last if you use it. A `.ts` config file requires Prettier 3.5+ and Node.js 22.18+ with type stripping enabled.
 
 ## TypeScript
 
-**What's included** (13 `compilerOptions`):
-
-`target: ESNext`, `module: ESNext`, `lib: [DOM, ESNext]`, `strict: true`, `esModuleInterop: true`, `skipLibCheck: true`, `forceConsistentCasingInFileNames: true`, `moduleResolution: bundler`, `resolveJsonModule: true`, `isolatedModules: true`, `noEmitOnError: true`, `declaration: true`, `jsx: react-jsx`
-
-Set `rootDir`, `outDir`, `paths`, `include`, and `exclude` in your project as needed; these settings depend on your project layout (see [What's NOT in the Shared Config](#whats-not-in-the-shared-config)). When migrating to TypeScript 6, remove `baseUrl` and make each `paths` value relative to its tsconfig. Set `rootDir` explicitly to preserve the emitted directory layout and list any ambient types your project uses (for example, `"types": ["node"]`), since TypeScript 6 no longer loads them automatically. TypeScript 7 is not supported by the ESLint parser yet.
+The base tsconfig enables strict checking, bundler module resolution, declarations, and `react-jsx`. Set project paths and file globs in your own tsconfig.
 
 ### tsconfig.json
 
@@ -222,9 +104,11 @@ Set `rootDir`, `outDir`, `paths`, `include`, and `exclude` in your project as ne
 }
 ```
 
+With TypeScript 6, remove `baseUrl`, make `paths` targets relative to the tsconfig, and list any ambient types you use (for example, `"types": ["node"]`).
+
 ### tsconfig.test.json
 
-The shared test config adds `types: ["vitest/globals"]` and `noEmit: true`. Use array `extends` (requires TypeScript ≥ 5.0) to chain the local tsconfig with the shared test overlay:
+Extend the local build config and the test preset to type-check tests with Vitest globals and no output:
 
 ```jsonc
 {
@@ -234,34 +118,21 @@ The shared test config adds `types: ["vitest/globals"]` and `noEmit: true`. Use 
 }
 ```
 
-A `tsc --noEmit` check of `tsconfig.json` skips tests if that config excludes them. In that case, run `tsc -p tsconfig.test.json` separately or use `"test": "tsc -p tsconfig.test.json && vitest run"`. If tests live outside the build's `rootDir`, widen it in the test config. If tests need Node globals on TypeScript 6, set `"types": ["node", "vitest/globals"]` there.
+Run `tsc -p tsconfig.test.json`. Widen `rootDir` in the test config if your tests live outside the build's source directory. If tests also use Node globals, set `"types": ["node", "vitest/globals"]` in the test config.
 
 ## Vitest
 
-Use **`node`** for libraries and Node.js tests, or **`dom`** for tests that need a DOM. Only `dom` requires `jsdom`. The default import still selects `dom`. The presets require Vitest 5 and use Vite 8's resolver; for alias support in tests, make sure your project resolves Vite ≥ 8.3 (see [TypeScript path aliases](#typescript-path-aliases)).
-
-Both presets enable:
-
-- `globals: true`
-- `resolve.tsconfigPaths: true`
-- `coverage.provider: "v8"` with 80% thresholds for statements, branches, functions, and lines
-- `coverage.exclude`: test files, index files, type files
-- `pool: "forks"`
-
-### Composition and migration
-
-For an existing jsdom project, switch to the named `dom` preset and move any setup you still use into the local config:
+Use `node` for Node.js tests or `dom` (also the default export) for DOM tests. Install `jsdom` for `dom`; jsdom 31 requires Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`. To collect coverage, install `@vitest/coverage-v8` at the same version as Vitest.
 
 ```ts
 // vitest.config.ts
 import { defineConfig, mergeConfig } from "vitest/config";
-import { dom } from "@fozy-labs/js-configs/vitest";
+import { node } from "@fozy-labs/js-configs/vitest";
 
 export default mergeConfig(
-  dom,
+  node,
   defineConfig({
     test: {
-      setupFiles: ["src/__tests__/setup.ts"], // only if this file exists
       coverage: {
         include: ["src/**"],
       },
@@ -270,145 +141,18 @@ export default mergeConfig(
 );
 ```
 
-`mergeConfig` concatenates arrays. The presets leave `test.include` and `setupFiles` unset so Vitest uses its own test discovery and only runs setup files you specify. When migrating, keep any setup you still need as shown above, and set `test.include` explicitly if you relied on the previous `src/**/*.test.ts` and `src/**/*.test.tsx` patterns. `coverage.exclude` remains in the presets so you can append project exclusions without copying the defaults. Choose `coverage.include` for the source you want measured.
+Both presets enable globals and use fork workers. When you run with `--coverage`, V8 measures statements, branches, functions, and lines against 80% thresholds. Set `coverage.include` for the source you want measured. `mergeConfig` appends your exclusions to the preset's exclusions for test, index, and type files. If you relied on the old preset's setup or test discovery, set `test.setupFiles` or `test.include` locally.
 
 ### TypeScript path aliases
 
-Define `compilerOptions.paths` in `tsconfig.json`, for example `"paths": { "@/*": ["./src/*"] }`. Vite 8 uses those mappings for test imports and `vi.mock()` without a manual `resolve.alias`, `baseUrl`, or an experimental flag.
-
-Vite applies the mapping only to files that belong to the tsconfig it discovers (the nearest `tsconfig.json` and its project references). The recommended `tsconfig.json` excludes tests, so aliases in tests and setup helpers would not resolve. Point Vite at the existing [`tsconfig.test.json`](#tsconfigtestjson) instead (Vite ≥ 8.3) — the same file is used to type-check tests:
-
-```ts
-// vitest.config.ts
-import { defineConfig, mergeConfig } from "vitest/config";
-import { node } from "@fozy-labs/js-configs/vitest";
-
-export default mergeConfig(
-  node,
-  defineConfig({
-    tsconfig: "./tsconfig.test.json",
-    test: {
-      coverage: {
-        include: ["src/**"],
-      },
-    },
-  }),
-);
-```
-
-Source files imported by the tests resolve their aliases through the same config, so `tsconfig.test.json` can keep including only test files. Do not add `references` from `tsconfig.json` to `tsconfig.test.json` for this: `tsc` then requires `composite` and rejects `noEmit` in the referenced config.
-
-## Override Examples
-
-### Add ESLint rules
-
-Pass extra flat configs after the presets to override rules in ESLint's usual config order.
-
-```ts
-import { defineConfig } from "eslint/config";
-import fozy from "@fozy-labs/js-configs/eslint";
-
-export default defineConfig({ extends: [fozy.configs.base, fozy.configs.react] }, {
-  files: ["src/**/*.{ts,tsx}"],
-  rules: {
-    "no-console": "error",
-    "@typescript-eslint/no-explicit-any": "error",
-  },
-});
-```
-
-### Change Vitest coverage thresholds
-
-```ts
-import { defineConfig, mergeConfig } from "vitest/config";
-import { node } from "@fozy-labs/js-configs/vitest";
-
-export default mergeConfig(
-  node,
-  defineConfig({
-    test: {
-      coverage: {
-        include: ["src/lib/**", "src/utils/**"],
-        thresholds: {
-          branches: 70, // overrides shared 80; other thresholds remain at 80
-        },
-      },
-    },
-  }),
-);
-```
-
-### Add tsconfig paths
-
-```jsonc
-{
-  "extends": "@fozy-labs/js-configs/typescript",
-  "compilerOptions": {
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "paths": {
-      "@/*": ["./src/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@components/*": ["./src/components/*"]
-    }
-  },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx", "src/__tests__/**"]
-}
-```
-
-### Override Prettier option
-
-```ts
-import { base } from "@fozy-labs/js-configs/prettier";
-
-export default {
-  ...base,
-  printWidth: 100,
-  singleQuote: true,
-};
-```
-
-## What's NOT in the Shared Config
-
-The ESLint base preset infers `tsconfigRootDir` from the consumer's config directory. If no standard config is found in the call stack, it leaves inference to typescript-eslint. The settings below still depend on the consuming project and must be configured there as needed.
-
-| Setting | Reason |
-|---------|--------|
-| `coverage.include` | Entirely project-specific (`src/common/**` vs `src/core/**`) — no shared default is meaningful |
-| `paths` / `rootDir` / `outDir` | TypeScript resolves these relative to the tsconfig file — would resolve incorrectly from `node_modules` |
-| `include` / `exclude` | TypeScript `extends` **overwrites** (not merges) these arrays — consumer values would silently disappear |
-
-## Consumer-Side Dependencies
-
-These packages must be installed by the consumer — they are not bundled with or transitively provided by `@fozy-labs/js-configs`:
-
-| Package | Purpose |
-|---------|---------|
-| `@vitest/coverage-v8` | V8 coverage provider (install the same version as Vitest) |
-| `jsdom` | Required for the Vitest `dom` preset |
-| `jiti` | ESLint's default loader for TypeScript config files; optional when using native TypeScript config loading |
-
-Install alongside:
-
-```bash
-npm install -D @vitest/coverage-v8 jiti
-npm install -D jsdom # only for the dom preset
-```
+For aliases in test imports and `vi.mock()`, use Vite 8.3+ with `compilerOptions.paths`. Both presets enable `resolve.tsconfigPaths`. If `tsconfig.json` excludes tests, add `tsconfig: "./tsconfig.test.json"` at the top level of `vitest.config.ts` (next to `test`). Include test setup files that use aliases in that tsconfig too.
 
 ## Semver Policy
 
-| Change type | Semver bump |
-|-------------|-------------|
-| Add new lint rule (any severity) | **minor** |
-| Change existing rule severity or options | **major** |
-| Remove rule | **major** |
-| Change Prettier option value | **major** |
-| Change tsconfig `compilerOptions` | **major** |
-| Bump minimum peerDependency version | **major** |
-| Add new config name/metadata | **patch** |
-| Fix incorrect rule configuration | **patch** |
+- **Major:** remove a lint rule, change its severity or options, change Prettier options or TypeScript compiler options, or raise a minimum peer dependency version.
+- **Minor:** add a lint rule.
+- **Patch:** add a config name or metadata, or fix an incorrect rule configuration.
 
 ## License
 
-MIT
+[MIT](LICENSE)
