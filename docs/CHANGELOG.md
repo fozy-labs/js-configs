@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Breaking:** the `js-configs` CLI (`js-configs init`) and its `.editorconfig`, `.gitignore` and `.prettierignore` templates and npm scripts. Projects that already ran it keep the generated files; copy them from an existing project for new ones.
 - Repository-only: GitHub Actions workflows (CI and tag-triggered npm publish), Dependabot configuration and AI-assistant instructions (`.github/`), and internal design notes (`.thoughts/`). The published package is unaffected. Releases are now built and published manually.
 
 ## [0.1.3] - 2026-03-20

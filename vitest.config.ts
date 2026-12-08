@@ -7,7 +7,7 @@ export default defineConfig({
         exclude: [...configDefaults.exclude, "src/__tests__/fixtures/**"],
         coverage: {
             provider: "v8",
-            include: ["src/eslint/**", "src/prettier/**", "src/vitest/**", "src/cli/**"],
+            include: ["src/eslint/**", "src/prettier/**", "src/vitest/**"],
         },
     },
 });
