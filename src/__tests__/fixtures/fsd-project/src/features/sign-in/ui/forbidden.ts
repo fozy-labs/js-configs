@@ -1,0 +1,17 @@
+import "@/features/settings";
+import "../../settings";
+import "@/app/start";
+import "@/entities/user/model/store";
+import "../../../entities/user/model/store";
+import "@/shared/ui/button/private";
+import "@/shared/ui/internal";
+import "@/entities";
+import "@/entities/user/model";
+import "@/entities/user/model/store?raw";
+export * from "@/entities/user/model/store";
+export { user } from "../../../entities/user/model/store";
+void import("@/entities/user/model/store");
+void import(`@/entities/user/model/store`);
+export type User = import("@/entities/user/model/store").User;
+import userModule = require("@/entities/user/model/store");
+export { userModule };

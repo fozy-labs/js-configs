@@ -29,7 +29,7 @@ describe("TypeScript shared configs", () => {
         );
     });
 
-    // T12: Base config excludes path-sensitive options (ADR-3)
+    // T12: Base config excludes path-sensitive options
     it("tsconfig.base.json does not contain paths, baseUrl, outDir, include, exclude", () => {
         const content = JSON.parse(readFileSync(basePath, "utf-8"));
         expect(content.compilerOptions.paths).toBeUndefined();

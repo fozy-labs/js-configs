@@ -1,40 +1,35 @@
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { ESLint } from "eslint";
+import { defineConfig } from "eslint/config";
 import * as prettier from "prettier";
 
-import eslintConfig from "../eslint/index.js";
-import prettierConfig from "../prettier/index.js";
+import fozy from "../eslint/index.js";
+import prettierConfig, { fsd as prettierFsd } from "../prettier/index.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
 
 describe("ESLint integration", () => {
     const eslintFixture = resolve(FIXTURES, "eslint-project");
-    // Filter out global ignores — we're testing rules, not ignore patterns
-    const rulesConfig = eslintConfig.filter(
-        (c) => c.name !== "@fozy-labs/js-configs/ignores",
-    );
+    const eslint = new ESLint({
+        cwd: eslintFixture,
+        overrideConfigFile: true,
+        overrideConfig: defineConfig(
+            { extends: [fozy.configs.base] },
+            {
+                languageOptions: {
+                    parserOptions: { tsconfigRootDir: eslintFixture },
+                },
+            },
+        ),
+    });
 
     // T19: Valid file — no errors
     it("lints valid.ts without errors", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -43,22 +38,7 @@ describe("ESLint integration", () => {
 
     // T20: Violation file — expected errors
     it("reports violations in violation.ts", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "violation.ts"),
-        ]);
+        const results = await eslint.lintFiles("violation.ts");
         const errors = results.flatMap((r) =>
             r.messages.filter((m) => m.severity === 2),
         );
@@ -67,22 +47,7 @@ describe("ESLint integration", () => {
 
     // T21: Type-aware linting works
     it("type-aware rules fire correctly", async () => {
-        const eslint = new ESLint({
-            overrideConfigFile: true,
-            overrideConfig: [
-                ...rulesConfig,
-                {
-                    languageOptions: {
-                        parserOptions: {
-                            tsconfigRootDir: eslintFixture,
-                        },
-                    },
-                },
-            ],
-        });
-        const results = await eslint.lintFiles([
-            resolve(eslintFixture, "valid.ts"),
-        ]);
+        const results = await eslint.lintFiles("valid.ts");
         // projectService is enabled (no parser errors)
         const parserErrors = results.flatMap((r) =>
             r.messages.filter((m) => m.fatal),
@@ -93,6 +58,62 @@ describe("ESLint integration", () => {
 
 describe("Prettier integration", () => {
     const prettierFixture = resolve(FIXTURES, "prettier-project");
+
+    it("sorts FSD imports top-down in a single layer block", async () => {
+        const input = readFileSync(
+            resolve(prettierFixture, "fsd-imports.ts"),
+            "utf-8",
+        );
+        const output = await prettier.format(input, {
+            ...prettierFsd,
+            parser: "typescript",
+        });
+
+        expect(output).toBe(`import fs from "node:fs";
+
+import react from "react";
+
+import app from "@/app";
+import subApp from "@/app/providers";
+import page from "@/pages/home";
+import widget from "@/widgets/header";
+import feature from "@/features/auth";
+import user from "@/entities/user";
+import shared from "@/shared/ui";
+
+import parent from "..";
+
+import sibling from "./local";
+`);
+    });
+
+    it("groups bare parent and current-directory imports with relative imports", async () => {
+        const output = await prettier.format(
+            [
+                'import local from ".";',
+                'import sibling from "./local";',
+                'import parent from "..";',
+                'import shared from "@/shared/ui";',
+                'import react from "react";',
+                'import nested from "../lib";',
+                'import fs from "node:fs";',
+            ].join("\n"),
+            { ...prettierConfig, parser: "typescript" },
+        );
+
+        expect(output).toBe(`import fs from "node:fs";
+
+import react from "react";
+
+import shared from "@/shared/ui";
+
+import parent from "..";
+import nested from "../lib";
+
+import local from ".";
+import sibling from "./local";
+`);
+    });
 
     // T22: Unformatted file gets reformatted
     it("reformats unformatted.ts with correct settings", async () => {
@@ -114,7 +135,7 @@ describe("Prettier integration", () => {
     });
 
     // T23: Import sorting works (plugin resolution)
-    it("sorts imports correctly via plugin", async () => {
+    it("sorts imports when the shared config is spread with an override", async () => {
         const input = readFileSync(
             resolve(prettierFixture, "unsorted-imports.ts"),
             "utf-8",
@@ -122,11 +143,12 @@ describe("Prettier integration", () => {
         const output = await prettier.format(input, {
             ...prettierConfig,
             parser: "typescript",
+            singleQuote: true,
         });
         const lines = output.split("\n").filter((l) => l.startsWith("import"));
         // node:fs should come before express (builtin before third-party)
-        const fsIndex = lines.findIndex((l) => l.includes("node:fs"));
-        const expressIndex = lines.findIndex((l) => l.includes("express"));
+        const fsIndex = lines.findIndex((l) => l.includes("'node:fs'"));
+        const expressIndex = lines.findIndex((l) => l.includes("'express'"));
         expect(fsIndex).not.toBe(-1);
         expect(expressIndex).not.toBe(-1);
         expect(fsIndex).toBeLessThan(expressIndex);
@@ -215,38 +237,34 @@ describe("Prettier integration", () => {
 
 describe("TypeScript integration", () => {
     const tsFixture = resolve(FIXTURES, "ts-project");
+    const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
+
+    function runTsc(...args: string[]) {
+        return spawnSync(process.execPath, [tsc, "--noEmit", ...args], {
+            encoding: "utf-8",
+        });
+    }
 
     // T24: Valid project compiles
     it("compiles valid project with shared tsconfig", () => {
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit -p ${resolve(tsFixture, "tsconfig.json")}`,
-                {
-                    cwd: process.cwd(),
-                    stdio: "pipe",
-                },
-            );
-        }).not.toThrow();
+        const result = runTsc("-p", resolve(tsFixture, "tsconfig.json"));
+        expect(result.status, result.stdout || result.stderr).toBe(0);
     });
 
     // T25: Strict mode catches violations
     it("strict mode catches implicit any", () => {
-        // strict-violation.ts has implicit any — tsc --strict should fail
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit --strict ${resolve(tsFixture, "src/strict-violation.ts")}`,
-                { cwd: process.cwd(), stdio: "pipe" },
-            );
-        }).toThrow();
+        const result = runTsc(
+            "--ignoreConfig",
+            "--strict",
+            resolve(tsFixture, "src/strict-violation.ts"),
+        );
+        expect(result.status).not.toBe(0);
+        expect(result.stdout).toContain("error TS7006");
     });
 
     // T26: Test tsconfig with vitest globals compiles
     it("test tsconfig recognizes vitest globals", () => {
-        expect(() => {
-            execSync(
-                `npx tsc --noEmit -p ${resolve(tsFixture, "tsconfig.test.json")}`,
-                { cwd: process.cwd(), stdio: "pipe" },
-            );
-        }).not.toThrow();
+        const result = runTsc("-p", resolve(tsFixture, "tsconfig.test.json"));
+        expect(result.status, result.stdout || result.stderr).toBe(0);
     });
 });

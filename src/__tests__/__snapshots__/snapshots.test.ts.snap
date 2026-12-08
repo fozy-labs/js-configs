@@ -1,38 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Config snapshots > CLI templates match snapshot 1`] = `
-{
-  "editorconfig": "root = true
-
-[*]
-indent_style = space
-indent_size = 4
-end_of_line = lf
-charset = utf-8
-trim_trailing_whitespace = true
-insert_final_newline = true
-
-[*.md]
-trim_trailing_whitespace = false
-
-[*.{json,yml,yaml}]
-indent_size = 2
-",
-  "gitignore": "**/node_modules
-**/.idea
-**/dist
-**/*.tsbuildinfo
-**/*.obsidian
-coverage
-",
-  "prettierignore": "dist/
-coverage/
-node_modules/
-*.md
-",
-}
-`;
-
 exports[`Config snapshots > eslint config matches snapshot 1`] = `
 [
   {
@@ -47,6 +14,7 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
     "name": "@fozy-labs/js-configs/ignores",
   },
   {
+    "name": "@eslint/js/recommended",
     "rules": {
       "constructor-super": "error",
       "for-direction": "error",
@@ -93,6 +61,7 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
       "no-shadow-restricted-names": "error",
       "no-sparse-arrays": "error",
       "no-this-before-super": "error",
+      "no-unassigned-vars": "error",
       "no-undef": "error",
       "no-unexpected-multiline": "error",
       "no-unreachable": "error",
@@ -102,10 +71,12 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
       "no-unused-labels": "error",
       "no-unused-private-class-members": "error",
       "no-unused-vars": "error",
+      "no-useless-assignment": "error",
       "no-useless-backreference": "error",
       "no-useless-catch": "error",
       "no-useless-escape": "error",
       "no-with": "error",
+      "preserve-caught-error": "error",
       "require-yield": "error",
       "use-isnan": "error",
       "valid-typeof": "error",
@@ -191,7 +162,13 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
     },
   },
   {
+    "files": [
+      "**/*.{ts,tsx,cts,mts}",
+    ],
     "name": "@fozy-labs/js-configs/parser",
+    "parserOptions": {
+      "projectService": true,
+    },
   },
   {
     "files": [
@@ -336,6 +313,7 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
       "@stylistic/keyword-spacing": "off",
       "@stylistic/linebreak-style": "off",
       "@stylistic/lines-around-comment": 0,
+      "@stylistic/list-style": "off",
       "@stylistic/max-len": 0,
       "@stylistic/max-statements-per-line": "off",
       "@stylistic/member-delimiter-style": "off",
@@ -590,9 +568,9 @@ exports[`Config snapshots > prettier config matches snapshot 1`] = `
     "",
     "^@/(.*)$",
     "",
-    "^\\.\\./(.*)",
+    "^\\.\\.(/|$)",
     "",
-    "^\\./(.*)$",
+    "^\\.(/|$)",
   ],
   "importOrderParserPlugins": [
     "typescript",
@@ -600,7 +578,7 @@ exports[`Config snapshots > prettier config matches snapshot 1`] = `
     "["decorators", { "decoratorsBeforeExport": true }]",
   ],
   "plugins": [
-    "@ianvs/prettier-plugin-sort-imports",
+    "<resolved plugin path>",
   ],
   "printWidth": 120,
   "tabWidth": 4,
@@ -609,6 +587,9 @@ exports[`Config snapshots > prettier config matches snapshot 1`] = `
 
 exports[`Config snapshots > vitest config matches snapshot 1`] = `
 {
+  "resolve": {
+    "tsconfigPaths": true,
+  },
   "test": {
     "coverage": {
       "exclude": [
@@ -625,16 +606,9 @@ exports[`Config snapshots > vitest config matches snapshot 1`] = `
         "statements": 80,
       },
     },
-    "environment": "jsdom",
+    "environment": "node",
     "globals": true,
-    "include": [
-      "src/**/*.test.ts",
-      "src/**/*.test.tsx",
-    ],
     "pool": "forks",
-    "setupFiles": [
-      "src/__tests__/setup.ts",
-    ],
   },
 }
 `;
