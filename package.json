@@ -1,7 +1,7 @@
 {
   "name": "@fozy-labs/js-configs",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shared ESLint, TypeScript, and Vitest configurations for fozy-labs packages.",
   "author": "Vladimir Panev <vova6255@gmail.com>",
   "license": "MIT",
