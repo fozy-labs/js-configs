@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-14
+
 ### Changed
 
 - Code is indented with 2 spaces instead of 4; run `eslint --fix` once.
@@ -79,7 +81,8 @@ Not published.
 - ESLint, Prettier, TypeScript (base and test) and Vitest configs.
 - `js-configs init` CLI.
 
-[Unreleased]: https://github.com/fozy-labs/js-configs/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/fozy-labs/js-configs/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/fozy-labs/js-configs/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/fozy-labs/js-configs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/fozy-labs/js-configs/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/fozy-labs/js-configs/compare/v0.1.2...v0.1.3
