@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+
+- Code is indented with 2 spaces instead of 4; run `eslint --fix` once.
+
+### Fixed
+
+- Object branches of a ternary are indented one level past `?`, not two; `} : {` is kept.
+
 ## [0.3.0] - 2026-12-14
 
 ### Changed
