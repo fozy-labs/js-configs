@@ -1,89 +1,100 @@
 # @fozy-labs/js-configs
 
-Shared ESLint, Prettier, TypeScript, and Vitest configurations for fozy-labs packages.
+Shared ESLint, TypeScript, and Vitest configurations for fozy-labs packages.
 
 ## Install
 
 ```bash
-npm install -D @fozy-labs/js-configs eslint@^10 prettier@^3 typescript@^6 vitest@^5
+npm install -D @fozy-labs/js-configs eslint@^10 typescript@^6 vitest@^5
 ```
 
 Node.js `^22.13.0 || >=24.0.0` is required. TypeScript 5 is also supported.
 
 ## ESLint
 
+The preset builds on [`@antfu/eslint-config`](https://github.com/antfu/eslint-config) and formats code with ESLint Stylistic instead of Prettier.
+
 ```js
 // eslint.config.mjs
-import { defineConfig } from "eslint/config";
 import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig({ extends: [fozy.configs.base] });
+export default fozy();
 ```
 
-`base` uses ESLint's recommended rules, typescript-eslint's strict rules, and `eslint-config-prettier`. The TypeScript project service runs only for TypeScript files. The preset ignores `dist/`, `coverage/`, `node_modules/`, `**/*.test.ts`, `**/*.test.tsx`, and `src/__tests__/**`.
+`fozy()` accepts the [antfu options](https://github.com/antfu/eslint-config#customization) plus `fsd` and `react`. Pass flat configs after the options to override rules:
 
-Add `fozy.configs.react`, `fozy.configs.fsd`, or both after `base` in `extends`. Pass additional config objects to `defineConfig` after the presets to override rules. For `eslint.config.ts`, install `jiti` unless you use ESLint's native TypeScript config loading.
+```js
+export default fozy(
+  { type: "lib", fsd: true, react: true },
+  { rules: { "no-console": "off" } },
+);
+```
+
+Rule names use antfu's prefixes: `ts/*` instead of `@typescript-eslint/*`, `style/*`, `import/*`, `node/*`, and `test/*`. For `eslint.config.ts`, install `jiti` unless you use ESLint's native TypeScript config loading.
+
+### Style
+
+The style uses 4 spaces in code and 2 in JSON, YAML, and TOML, double quotes, semicolons, trailing commas in multi-line literals, and a 120-character line limit. `eslint --fix` applies it.
+
+Line breaks you write are kept, so a method chain or ternary split across lines stays split. ESLint does not wrap long lines: `style/max-len` reports them and you split them by hand. Single-line blocks such as `if (x) { return x; }` are expanded. A brace-less statement on the same line, such as `if (cond) return null;`, is allowed; a brace-less body on the next line gets braces.
+
+Imports are grouped as Node built-ins, packages, `@/` aliases, parent imports, and sibling imports, with type-only imports last. Groups are separated by a blank line.
+
+### Project type and TypeScript
+
+Type-aware rules use the `tsconfig.json` next to the ESLint config. `type` controls how strict they are about `any`:
+
+- `"app"` (default) reports unsafe use of `any` values (`ts/no-unsafe-*`).
+- `"lib"` allows `any` in generic internals.
+
+Explicit return types are not required in either mode: the preset turns off `ts/explicit-function-return-type`, which antfu enables for `lib`. To require them on the public API only, enable `ts/explicit-module-boundary-types` in your config.
+
+`ts/strict-boolean-expressions` and `ts/promise-function-async` are off. The preset also turns off rules whose autofix changes behavior or deletes text: `ts/method-signature-style`, `ts/consistent-type-definitions`, `no-undef-init`, and `jsdoc/empty-tags`.
+
+Pass `typescript: false` to lint JavaScript only, or `typescript: { tsconfigPath: undefined }` to keep TypeScript without type-aware rules.
+
+The preset ignores `**/*.test.ts`, `**/*.test.tsx`, and `src/__tests__/**`, as well as antfu's defaults and `.gitignore`. Pass `ignores` to add more.
 
 ### React
 
-`react` enables the recommended React Hooks rules for JSX/TSX and for JS/TS under `src/`. It also enables `react-refresh/only-export-components` with Vite defaults for JSX/TSX. For TanStack Router routes handled by its Vite plugin, add a file-specific rule override with `extraHOCs: ["createFileRoute", "createRootRoute"]`, `allowConstantExport: true`, and `allowCompoundComponents: true`.
+`react: true` enables the recommended React Hooks rules for JSX/TSX and for JS/TS under `src/`. It also enables `react-refresh/only-export-components` with Vite defaults for JSX/TSX. For TanStack Router routes handled by its Vite plugin, add a file-specific rule override with `extraHOCs: ["createFileRoute", "createRootRoute"]`, `allowConstantExport: true`, and `allowCompoundComponents: true`.
 
 ### Feature-Sliced Design
 
-`fsd` checks alias and relative imports under `src/`, using `@/` by default:
+`fsd: true` checks alias and relative imports under `src/`, using `@/` by default:
 
 - `fsd/layer-boundaries` allows imports down the layer order (`app` → `pages` → `widgets` → `features` → `entities` → `shared`) and within a slice. Cross-slice imports on the same layer are forbidden, including `@x`. Segments in `app` and `shared` can import each other within their layer.
 - `fsd/public-api` requires imports from outside a slice or the Shared layer to go through the public entry. Use `@/entities/user` instead of `@/entities/user/model/store`. If `entities/user.ts` shadows `entities/user/index.ts`, import `@/entities/user/index` explicitly. The same applies to public submodules in `shared/ui` and `shared/lib`.
 
-Set `settings.fsd` in a later config object to change the defaults, for example `{ settings: { fsd: { srcDir: "app/src", alias: "~" } } }`. Relative `srcDir` paths start at the inferred config directory, falling back to ESLint's working directory. Configure the alias in TypeScript or your bundler too.
+With FSD, alias imports are sorted top-down by layer in a single block. To change the defaults, pass settings instead of `true`, for example `fsd: { srcDir: "app/src", alias: "~" }`. Relative `srcDir` paths start at the inferred config directory, falling back to ESLint's working directory. Configure the alias in TypeScript or your bundler too.
+
+`configs.fsd` and `configs.react` are also exported as plain flat configs for setups that do not use `fozy()`.
 
 ### Monorepos and custom config filenames
 
-ESLint 10 finds `eslint.config.*` per linted file, so you can lint from the workspace root with a config in each package. The presets infer that config's directory for the TypeScript project service and FSD. With symlinked configs, the FSD source directory is relative to the package containing the link.
+ESLint 10 finds `eslint.config.*` per linted file, so you can lint from the workspace root with a config in each package. The preset infers that config's directory for the TypeScript project service and FSD. With symlinked configs, the FSD source directory is relative to the package containing the link.
 
-For a custom filename (such as `eslint --config custom.mjs`), set `tsconfigRootDir` and, if using FSD, an absolute `settings.fsd.srcDir` explicitly:
+For a custom filename (such as `eslint --config custom.mjs`), set `tsconfigRootDir` and, if using FSD, an absolute `srcDir` explicitly:
 
 ```js
 // custom.mjs
 import { resolve } from "node:path";
-import { defineConfig } from "eslint/config";
 import fozy from "@fozy-labs/js-configs/eslint";
 
-export default defineConfig(
-  { extends: [fozy.configs.base, fozy.configs.fsd] },
-  {
-    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
-    settings: { fsd: { srcDir: resolve(import.meta.dirname, "src") } },
-  },
-);
+export default fozy({
+  typescript: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
+  fsd: { srcDir: resolve(import.meta.dirname, "src") },
+});
 ```
 
-### Migrating from 0.1.x
+### Migrating from 0.2.x
 
-Replace the old ESLint array spread with `extends: [fozy.configs.base]` inside `defineConfig`. Standard `eslint.config.*` files usually no longer need a manual `tsconfigRootDir`. For other changes, see the [changelog](docs/CHANGELOG.md).
+- Replace `defineConfig({ extends: [fozy.configs.base, ...] })` with `fozy({ fsd, react })`. `configs.base` was removed.
+- Rename rules in overrides and `eslint-disable` comments: `@typescript-eslint/*` becomes `ts/*`.
+- Remove Prettier: drop the `"prettier"` key from `package.json`, `prettier.config.*`, and the `prettier` dependency. Run `eslint --fix` once to apply the new style.
+- Choose `type: "lib"` for libraries.
 
-## Prettier
-
-For the base preset, add this to `package.json`:
-
-```json
-{
-  "prettier": "@fozy-labs/js-configs/prettier"
-}
-```
-
-`base` sets `tabWidth: 4` and `printWidth: 120` and groups imports by Node built-ins, third-party packages, `@/` aliases, and relative paths. The import sorter ships with the preset; pnpm needs no extra hoisting.
-
-For FSD, use the named `fsd` export in a config file instead of the `package.json` key or the old `/prettier/fsd` subpath. It sorts `@/` imports by layer and separates parent-relative from sibling-relative imports.
-
-```js
-// prettier.config.mjs
-import { fsd } from "@fozy-labs/js-configs/prettier";
-
-export default fsd;
-```
-
-Spread `base` or `fsd` to override options, and spread the preset's `plugins` array before appending plugins so the import sorter stays enabled. Keep `prettier-plugin-tailwindcss` last if you use it. A `.ts` config file requires Prettier 3.5+ and Node.js 22.18+ with type stripping enabled.
+For other changes, see the [changelog](docs/CHANGELOG.md).
 
 ## TypeScript
 

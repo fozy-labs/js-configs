@@ -1,89 +1,76 @@
 {
-    "name": "@fozy-labs/js-configs",
-    "version": "0.2.0",
-    "type": "module",
-    "description": "Shared ESLint, Prettier, TypeScript, and Vitest configurations for fozy-labs packages.",
-    "author": "Vladimir Panev <vova6255@gmail.com>",
-    "license": "MIT",
-    "homepage": "https://github.com/fozy-labs/js-configs",
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/fozy-labs/js-configs.git"
+  "name": "@fozy-labs/js-configs",
+  "type": "module",
+  "version": "0.2.0",
+  "description": "Shared ESLint, TypeScript, and Vitest configurations for fozy-labs packages.",
+  "author": "Vladimir Panev <vova6255@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/fozy-labs/js-configs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fozy-labs/js-configs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fozy-labs/js-configs/issues"
+  },
+  "keywords": [
+    "eslint-config",
+    "tsconfig",
+    "vitest-config",
+    "shared-config",
+    "fozy-labs"
+  ],
+  "sideEffects": false,
+  "exports": {
+    "./eslint": {
+      "types": "./dist/eslint/index.d.ts",
+      "import": "./dist/eslint/index.js"
     },
-    "bugs": {
-        "url": "https://github.com/fozy-labs/js-configs/issues"
-    },
-    "exports": {
-        "./eslint": {
-            "import": "./dist/eslint/index.js",
-            "types": "./dist/eslint/index.d.ts"
-        },
-        "./prettier": {
-            "import": "./dist/prettier/index.js",
-            "require": "./dist/prettier/config.cjs",
-            "types": "./dist/prettier/index.d.ts"
-        },
-        "./typescript": "./typescript/tsconfig.base.json",
-        "./typescript/test": "./typescript/tsconfig.test.json",
-        "./vitest": {
-            "import": "./dist/vitest/index.js",
-            "types": "./dist/vitest/index.d.ts"
-        }
-    },
-    "files": [
-        "dist",
-        "typescript",
-        "README.md",
-        "LICENSE"
-    ],
-    "scripts": {
-        "build": "rimraf dist && tsc",
-        "ts-check": "tsc --noEmit",
-        "test": "tsc --project tsconfig.test.json && vitest run",
-        "test:coverage": "vitest run --coverage",
-        "lint": "eslint src/",
-        "lint:fix": "eslint src/ --fix",
-        "format": "prettier --write src/",
-        "format:check": "prettier --check src/"
-    },
-    "dependencies": {
-        "@eslint/js": "^10.0.1",
-        "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
-        "eslint-config-prettier": "^10.1.9",
-        "eslint-plugin-react-hooks": "^7.1.1",
-        "eslint-plugin-react-refresh": "^0.5.8",
-        "typescript-eslint": "^8.74.0"
-    },
-    "peerDependencies": {
-        "eslint": "^10.0.0",
-        "prettier": "^3.0.0",
-        "typescript": "^5.0.0 || ^6.0.0",
-        "vitest": "^5.0.0"
-    },
-    "devDependencies": {
-        "@types/node": "^22.20.7",
-        "@vitest/coverage-v8": "^5.1.2",
-        "eslint": "^10.16.0",
-        "jiti": "^2.7.0",
-        "jsdom": "^31.0.1",
-        "prettier": "^3.10.2",
-        "rimraf": "6.1.4",
-        "typescript": "6.0.3",
-        "vitest": "^5.1.2"
-    },
-    "keywords": [
-        "eslint-config",
-        "prettier-config",
-        "tsconfig",
-        "vitest-config",
-        "shared-config",
-        "fozy-labs"
-    ],
-    "sideEffects": false,
-    "engines": {
-        "node": "^22.13.0 || >=24.0.0"
-    },
-    "publishConfig": {
-        "access": "public"
+    "./typescript": "./typescript/tsconfig.base.json",
+    "./typescript/test": "./typescript/tsconfig.test.json",
+    "./vitest": {
+      "types": "./dist/vitest/index.d.ts",
+      "import": "./dist/vitest/index.js"
     }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist",
+    "typescript"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc",
+    "ts-check": "tsc --noEmit",
+    "test": "tsc --project tsconfig.test.json && vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "typescript": "^5.0.0 || ^6.0.0",
+    "vitest": "^5.0.0"
+  },
+  "dependencies": {
+    "@antfu/eslint-config": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "jiti": "^2.7.0",
+    "jsdom": "^31.0.1",
+    "rimraf": "6.1.4",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

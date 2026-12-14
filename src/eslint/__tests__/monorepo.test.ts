@@ -2,6 +2,15 @@ import { resolve } from "node:path";
 
 import { ESLint } from "eslint";
 
+import type { Linter } from "eslint";
+
+// FSD and the promise rules show which package config applied.
+function relevant(messages: Linter.LintMessage[]) {
+    return messages
+        .map(({ ruleId }) => ruleId)
+        .filter((ruleId) => ruleId?.startsWith("fsd/") || /^ts\/(no-floating-promises|await-thenable)$/.test(ruleId ?? ""));
+}
+
 describe("ESLint 10 monorepo config discovery", () => {
     const cwd = resolve(
         import.meta.dirname,
@@ -17,17 +26,17 @@ describe("ESLint 10 monorepo config discovery", () => {
         const [a, b] = await eslint.lintFiles(paths);
 
         expect(a.filePath).toBe(resolve(cwd, paths[0]));
-        expect(a.messages.map(({ ruleId }) => ruleId)).toEqual([
+        expect(relevant(a.messages)).toEqual([
             "fsd/public-api",
-            "@typescript-eslint/no-floating-promises",
+            "ts/no-floating-promises",
         ]);
         expect(b.filePath).toBe(resolve(cwd, paths[1]));
-        expect(b.messages.map(({ ruleId }) => ruleId)).toEqual([
+        expect(relevant(b.messages)).toEqual([
             "fsd/public-api",
             "fsd/public-api",
-            "@typescript-eslint/await-thenable",
+            "ts/await-thenable",
         ]);
-        expect(b.messages[0].message).toContain(
+        expect(b.messages.find(({ ruleId }) => ruleId === "fsd/public-api")?.message).toContain(
             'public API at "~/entities/user"',
         );
 
@@ -38,7 +47,7 @@ describe("ESLint 10 monorepo config discovery", () => {
             const config = await eslint.calculateConfigForFile(file.filePath);
             const rootDir = resolve(cwd, "packages", project);
             expect(config?.languageOptions?.parserOptions).toMatchObject({
-                projectService: true,
+                projectService: expect.objectContaining({ defaultProject: "tsconfig.json" }),
                 tsconfigRootDir: rootDir,
             });
             expect(config?.settings?.fsd).toEqual(

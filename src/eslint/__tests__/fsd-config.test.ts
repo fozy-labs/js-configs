@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import { defineConfig } from "eslint/config";
 
-import { configs } from "../index.js";
+import fozy, { configs } from "../index.js";
 
 import type { Linter } from "eslint";
 
@@ -14,10 +14,7 @@ const cwd = resolve(
 const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
-    overrideConfig: defineConfig(
-        { extends: [configs.base, configs.fsd] },
-        { languageOptions: { parserOptions: { tsconfigRootDir: cwd } } },
-    ),
+    overrideConfig: await fozy({ fsd: true, typescript: { parserOptions: { tsconfigRootDir: cwd } } }),
 });
 
 function violation(rule: string, message: string, line: number) {
@@ -32,8 +29,13 @@ function deep(line: number, specifier: string, entry = "@/entities/user") {
     );
 }
 
+// Only FSD diagnostics are asserted here; the rest of the preset also runs.
+function fsdOnly(messages: Linter.LintMessage[]) {
+    return messages.filter(({ ruleId }) => ruleId?.startsWith("fsd/"));
+}
+
 function diagnostics(messages: Linter.LintMessage[]) {
-    return messages.map(({ ruleId, message, line }) => ({
+    return fsdOnly(messages).map(({ ruleId, message, line }) => ({
         ruleId,
         message,
         line,
@@ -48,7 +50,7 @@ describe("FSD ESLint config", () => {
         ]);
 
         expect(results).toHaveLength(2);
-        expect(results.flatMap(({ messages }) => messages)).toEqual([]);
+        expect(results.flatMap(({ messages }) => fsdOnly(messages))).toEqual([]);
     });
 
     it.each(["entities/account", "shared/ui/badge"])(
@@ -69,7 +71,7 @@ describe("FSD ESLint config", () => {
             );
 
             expect(
-                result.messages.map(({ ruleId, line }) => ({ ruleId, line })),
+                fsdOnly(result.messages).map(({ ruleId, line }) => ({ ruleId, line })),
             ).toEqual([
                 { ruleId: "fsd/public-api", line: 1 },
                 { ruleId: "fsd/public-api", line: 2 },
@@ -89,7 +91,7 @@ describe("FSD ESLint config", () => {
             { filePath: "src/features/sign-in/ui/allowed.ts" },
         );
 
-        expect(result.messages).toEqual([]);
+        expect(fsdOnly(result.messages)).toEqual([]);
     });
 
     it("checks aliased and relative imports, re-exports, and TypeScript module references", async () => {
@@ -123,11 +125,6 @@ describe("FSD ESLint config", () => {
             deep(13, "@/entities/user/model/store"),
             deep(14, "@/entities/user/model/store"),
             deep(15, "@/entities/user/model/store"),
-            {
-                ruleId: "@typescript-eslint/no-require-imports",
-                message: "A `require()` style import is forbidden.",
-                line: 16,
-            },
             deep(16, "@/entities/user/model/store"),
         ]);
     });
@@ -154,14 +151,8 @@ describe("FSD ESLint config", () => {
             cwd,
             overrideConfigFile: true,
             overrideConfig: defineConfig(
-                { extends: [configs.base, configs.fsd] },
-                {
-                    languageOptions: {
-                        sourceType: "commonjs",
-                        parserOptions: { projectService: false },
-                    },
-                    rules: { "@typescript-eslint/no-require-imports": "off" },
-                },
+                { extends: [configs.fsd] },
+                { languageOptions: { sourceType: "commonjs" } },
             ),
         });
         const [result] = await lint.lintFiles(

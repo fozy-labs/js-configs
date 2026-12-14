@@ -1,8 +1,8 @@
 import { realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import type { ESLint, Rule } from "eslint";
 import type { FsdSettings } from "./fsd.js";
+import type { ESLint, Rule } from "eslint";
 
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"];
 // TypeScript tries these files before a directory index for a bare module path.
@@ -28,17 +28,22 @@ const indexFiles = [
     "index.d.ts",
 ];
 
-function isIndex(name: string) {
+function isIndex(name: string): boolean {
     return name === "index" || indexFiles.includes(name);
 }
 
-function classify(path: string) {
+interface Location {
+    layer: string;
+    rank: number;
+    unit: string | undefined;
+    rest: string[];
+}
+
+function classify(path: string): Location {
     const [layer, unit, ...rest] = path.split(sep);
     const rank = layers.indexOf(layer);
     return { layer, rank, unit, rest };
 }
-
-type Location = ReturnType<typeof classify>;
 
 interface Dependency {
     node: Rule.Node;
@@ -50,22 +55,24 @@ interface Dependency {
     aliasPrefix: string;
 }
 
-function isSlicedLayer(layer: string) {
+function isSlicedLayer(layer: string): boolean {
     return layer !== "app" && layer !== "shared";
 }
 
-function label({ layer, unit }: Location) {
+function label({ layer, unit }: Location): string {
     return isSlicedLayer(layer) && unit ? `${layer}/${unit}` : layer;
 }
 
-function importPath(node: Rule.Node) {
-    if (node.type === "Literal" && typeof node.value === "string")
+function importPath(node: Rule.Node): string | undefined {
+    if (node.type === "Literal" && typeof node.value === "string") {
         return node.value;
-    if (node.type === "TemplateLiteral" && node.expressions.length === 0)
-        return node.quasis[0].value.cooked;
+    }
+    if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+        return node.quasis[0].value.cooked ?? undefined;
+    }
 }
 
-function realPath(path: string) {
+function realPath(path: string): string | undefined {
     try {
         return realpathSync(path);
     } catch {
@@ -79,7 +86,7 @@ function realPath(path: string) {
  * config above the linted file; if that config resolves to the inferred one, use
  * the directory where ESLint found it.
  */
-function getConfigDir(filename: string, inferredDir: string) {
+function getConfigDir(filename: string, inferredDir: string): string {
     const inferred = realPath(inferredDir);
     for (let dir = dirname(filename); ; dir = dirname(dir)) {
         const config = configFiles
@@ -107,16 +114,17 @@ function checkImports(
     const root = resolve(rootDir, srcDir);
     const sourcePath = relative(root, filename);
     if (
-        isAbsolute(sourcePath) ||
-        sourcePath.startsWith(`..${sep}`) ||
-        sourcePath === ".."
-    )
+        isAbsolute(sourcePath)
+        || sourcePath.startsWith(`..${sep}`)
+        || sourcePath === ".."
+    ) {
         return {};
+    }
 
     const from = classify(sourcePath);
     const aliasPrefix = `${alias.replace(/\/+$/, "")}/`;
     const directory = dirname(filename);
-    const visit = (node: Rule.Node) => {
+    const visit = (node: Rule.Node): void => {
         const specifier = importPath(node);
         if (!specifier) return;
 
@@ -124,11 +132,11 @@ function checkImports(
         const path = (
             aliased ? specifier.slice(aliasPrefix.length) : specifier
         ).split(/[?#]/, 1)[0];
-        if (!aliased && !/^\.{1,2}(\/|$)/.test(path)) return;
+        if (!aliased && !/^\.{1,2}(?:\/|$)/.test(path)) return;
 
         const target = aliased ? join(root, path) : resolve(directory, path);
         const to = classify(relative(root, target));
-        if (to.rank !== -1)
+        if (to.rank !== -1) {
             check({
                 node,
                 specifier,
@@ -137,17 +145,18 @@ function checkImports(
                 target,
                 // TS normalizes dot segments during alias substitution.
                 directoryOnly:
-                    path.endsWith("/") ||
-                    (!aliased && /(?:^|\/)\.{1,2}$/.test(path)),
+                    path.endsWith("/")
+                    || (!aliased && /(?:^|\/)\.{1,2}$/.test(path)),
                 aliasPrefix,
             });
+        }
     };
 
     return {
         ":matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression, TSImportType) > *.source":
             visit,
         "TSExternalModuleReference > *.expression": visit,
-        "CallExpression[callee.type='Identifier'][callee.name='require'][arguments.length=1] > *.arguments"(
+        "CallExpression[callee.type='Identifier'][callee.name='require'][arguments.length=1] > *.arguments": function (
             node: Rule.Node,
         ) {
             const call = node.parent as Extract<
@@ -196,7 +205,7 @@ const layerBoundaries: Rule.RuleModule = {
     },
 };
 
-function isFile(path: string) {
+function isFile(path: string): boolean {
     try {
         return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
     } catch {
@@ -208,7 +217,7 @@ function isFile(path: string) {
 function hasSharedSubmoduleEntry(
     { layer, unit, rest }: Location,
     target: string,
-) {
+): boolean {
     if (layer !== "shared" || (unit !== "ui" && unit !== "lib")) return false;
     const [submodule, index, ...deeper] = rest;
     if (!submodule || deeper.length || (index && !isIndex(index))) return false;
@@ -241,15 +250,16 @@ const publicApi: Rule.RuleModule = {
             }) => {
                 if (to.layer === "app") return;
                 if (
-                    from.layer === to.layer &&
-                    (to.layer === "shared" || from.unit === to.unit)
-                )
+                    from.layer === to.layer
+                    && (to.layer === "shared" || from.unit === to.unit)
+                ) {
                     return;
+                }
 
                 if (
-                    !to.unit ||
-                    isIndex(to.unit) ||
-                    (to.rest.length === 0 && /\.[cm]?[jt]sx?$/.test(to.unit))
+                    !to.unit
+                    || isIndex(to.unit)
+                    || (to.rest.length === 0 && /\.[cm]?[jt]sx?$/.test(to.unit))
                 ) {
                     context.report({
                         node,
@@ -260,14 +270,14 @@ const publicApi: Rule.RuleModule = {
                 }
                 const explicitIndex = isIndex(to.rest.at(-1) ?? "");
                 if (
-                    to.rest.length === 0 ||
-                    (to.rest.length === 1 && explicitIndex) ||
-                    hasSharedSubmoduleEntry(to, target)
+                    to.rest.length === 0
+                    || (to.rest.length === 1 && explicitIndex)
+                    || hasSharedSubmoduleEntry(to, target)
                 ) {
                     if (
-                        !explicitIndex &&
-                        !directoryOnly &&
-                        implicitExtensions.some((ext) => isFile(target + ext))
+                        !explicitIndex
+                        && !directoryOnly
+                        && implicitExtensions.some((ext) => isFile(target + ext))
                     ) {
                         context.report({
                             node,
