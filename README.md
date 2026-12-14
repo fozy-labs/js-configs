@@ -34,7 +34,7 @@ Rule names use antfu's prefixes: `ts/*` instead of `@typescript-eslint/*`, `styl
 
 ### Style
 
-The style uses 4 spaces in code and 2 in JSON, YAML, and TOML, double quotes, semicolons, trailing commas in multi-line literals, and a 120-character line limit. `eslint --fix` applies it.
+The style uses 2 spaces, double quotes, semicolons, trailing commas in multi-line literals, and a 120-character line limit. `eslint --fix` applies it.
 
 Line breaks you write are kept, so a method chain or ternary split across lines stays split. ESLint does not wrap long lines: `style/max-len` reports them and you split them by hand. Single-line blocks such as `if (x) { return x; }` are expanded. A brace-less statement on the same line, such as `if (cond) return null;`, is allowed; a brace-less body on the next line gets braces.
 
