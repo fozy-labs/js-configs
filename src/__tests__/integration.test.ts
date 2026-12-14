@@ -1,106 +1,134 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ESLint } from "eslint";
-import { defineConfig } from "eslint/config";
-import * as prettier from "prettier";
 
 import fozy from "../eslint/index.js";
-import prettierConfig, { fsd as prettierFsd } from "../prettier/index.js";
+
+import type { FozyOptions } from "../eslint/index.js";
 
 const FIXTURES = resolve(process.cwd(), "src/__tests__/fixtures");
+const eslintFixture = resolve(FIXTURES, "eslint-project");
+
+async function createESLint(options: FozyOptions = {}, fix = false) {
+    return new ESLint({
+        cwd: eslintFixture,
+        fix,
+        overrideConfigFile: true,
+        overrideConfig: await fozy({
+            ...options,
+            typescript: { parserOptions: { tsconfigRootDir: eslintFixture } },
+        }),
+    });
+}
+
+async function fix(code: string, options: FozyOptions = {}, filePath = "valid.ts") {
+    const eslint = await createESLint(options, true);
+    const [result] = await eslint.lintText(code, { filePath });
+    return {
+        output: result.output ?? code,
+        remaining: result.messages.map(({ ruleId }) => ruleId),
+    };
+}
 
 describe("ESLint integration", () => {
-    const eslintFixture = resolve(FIXTURES, "eslint-project");
-    const eslint = new ESLint({
-        cwd: eslintFixture,
-        overrideConfigFile: true,
-        overrideConfig: defineConfig(
-            { extends: [fozy.configs.base] },
-            {
-                languageOptions: {
-                    parserOptions: { tsconfigRootDir: eslintFixture },
-                },
-            },
-        ),
-    });
-
-    // T19: Valid file — no errors
     it("lints valid.ts without errors", async () => {
+        const eslint = await createESLint();
         const results = await eslint.lintFiles("valid.ts");
-        const errors = results.flatMap((r) =>
-            r.messages.filter((m) => m.severity === 2),
-        );
-        expect(errors).toHaveLength(0);
+        expect(results.flatMap((r) => r.messages)).toEqual([]);
     });
 
-    // T20: Violation file — expected errors
-    it("reports violations in violation.ts", async () => {
-        const results = await eslint.lintFiles("violation.ts");
-        const errors = results.flatMap((r) =>
-            r.messages.filter((m) => m.severity === 2),
-        );
-        expect(errors.length).toBeGreaterThan(0);
+    it("reports unused variables in violation.ts", async () => {
+        const eslint = await createESLint();
+        const [result] = await eslint.lintFiles("violation.ts");
+        expect(result.messages.map(({ ruleId }) => ruleId)).toContain("unused-imports/no-unused-vars");
     });
 
-    // T21: Type-aware linting works
-    it("type-aware rules fire correctly", async () => {
-        const results = await eslint.lintFiles("valid.ts");
-        // projectService is enabled (no parser errors)
-        const parserErrors = results.flatMap((r) =>
-            r.messages.filter((m) => m.fatal),
-        );
-        expect(parserErrors).toHaveLength(0);
+    it("runs type-aware rules", async () => {
+        const { remaining } = await fix("export async function f() {\n    Promise.resolve(1);\n}\n");
+        expect(remaining).toContain("ts/no-floating-promises");
+    });
+
+    it("forbids unsafe any in apps and allows it in libraries", async () => {
+        const code = "export function f(value: any): number {\n    return value.size;\n}\n";
+        expect((await fix(code)).remaining.sort()).toEqual(["ts/no-unsafe-member-access", "ts/no-unsafe-return"]);
+        expect((await fix(code, { type: "lib" })).remaining).toEqual([]);
     });
 });
 
-describe("Prettier integration", () => {
-    const prettierFixture = resolve(FIXTURES, "prettier-project");
-
-    it("sorts FSD imports top-down in a single layer block", async () => {
-        const input = readFileSync(
-            resolve(prettierFixture, "fsd-imports.ts"),
-            "utf-8",
-        );
-        const output = await prettier.format(input, {
-            ...prettierFsd,
-            parser: "typescript",
-        });
-
-        expect(output).toBe(`import fs from "node:fs";
-
-import react from "react";
-
-import app from "@/app";
-import subApp from "@/app/providers";
-import page from "@/pages/home";
-import widget from "@/widgets/header";
-import feature from "@/features/auth";
-import user from "@/entities/user";
-import shared from "@/shared/ui";
-
-import parent from "..";
-
-import sibling from "./local";
-`);
+describe("ESLint formatting", () => {
+    it("formats with 4 spaces, double quotes, semicolons and trailing commas", async () => {
+        const { output } = await fix("const x={a:'b',\n  c:[1,\n2]}\nexport {x}\n");
+        expect(output).toBe("const x = { a: \"b\", c: [1, 2] };\nexport { x };\n");
     });
 
-    it("groups bare parent and current-directory imports with relative imports", async () => {
-        const output = await prettier.format(
-            [
-                'import local from ".";',
-                'import sibling from "./local";',
-                'import parent from "..";',
-                'import shared from "@/shared/ui";',
-                'import react from "react";',
-                'import nested from "../lib";',
-                'import fs from "node:fs";',
-            ].join("\n"),
-            { ...prettierConfig, parser: "typescript" },
+    it("indents JSON and YAML with 2 spaces and code with 4", async () => {
+        expect((await fix("{\n    \"a\": {\n        \"b\": 1\n    }\n}\n", {}, "data.json")).output).toBe(
+            "{\n  \"a\": {\n    \"b\": 1\n  }\n}\n",
         );
+        expect((await fix("a:\n    b: 1\n", {}, "data.yaml")).output).toBe("a:\n  b: 1\n");
+        expect((await fix("export function f() {\n  return 1;\n}\n")).output).toBe(
+            "export function f() {\n    return 1;\n}\n",
+        );
+    });
 
+    it("keeps single quotes that avoid escaping", async () => {
+        const code = "export const message = 'Import \"a\" through \"b\".';\n";
+        expect((await fix(code)).output).toBe(code);
+    });
+
+    it("keeps line breaks in member chains and ternaries", async () => {
+        const code = [
+            "export function run(s: any, status: string) {",
+            "    const result = s",
+            "        .open()",
+            "        .edit()",
+            "        .commit();",
+            "    const action = status === \"invalidating\"",
+            "        ? \"invalidate-error\"",
+            "        : \"error\";",
+            "    return [result, action];",
+            "}",
+            "",
+        ].join("\n");
+        expect((await fix(code, { type: "lib" })).output).toBe(code);
+    });
+
+    it("expands single-line blocks and allows brace-less one-line statements", async () => {
+        const { output, remaining } = await fix(
+            "export function f(x: number) {\n    if (x > 1) { return x; }\n    if (x < 0) return null;\n    if (x === 0)\n        return 0;\n    return -1;\n}\n",
+        );
+        expect(output).toBe(
+            "export function f(x: number) {\n    if (x > 1) {\n        return x;\n    }\n    if (x < 0) return null;\n    if (x === 0) {\n        return 0;\n    }\n    return -1;\n}\n",
+        );
+        expect(remaining).toEqual([]);
+    });
+
+    it("reports but does not wrap lines over 120 characters", async () => {
+        const code = `export const value = [${Array.from({ length: 30 }, (_, i) => i + 100).join(", ")}];\n`;
+        const { output, remaining } = await fix(code);
+        expect(output).toBe(code);
+        expect(remaining).toEqual(["style/max-len"]);
+    });
+
+    it("sorts imports by group with type imports last", async () => {
+        const { output } = await fix(
+            [
+                "import type { Linter } from \"eslint\";",
+                "import local from \".\";",
+                "import sibling from \"./local\";",
+                "import parent from \"..\";",
+                "import shared from \"@/shared/ui\";",
+                "import react from \"react\";",
+                "import nested from \"../lib\";",
+                "import fs from \"node:fs\";",
+                "",
+                "export type { Linter };",
+                "export { fs, local, nested, parent, react, shared, sibling };",
+                "",
+            ].join("\n"),
+        );
         expect(output).toBe(`import fs from "node:fs";
 
 import react from "react";
@@ -112,126 +140,74 @@ import nested from "../lib";
 
 import local from ".";
 import sibling from "./local";
+
+import type { Linter } from "eslint";
+
+export type { Linter };
+export { fs, local, nested, parent, react, shared, sibling };
 `);
     });
 
-    // T22: Unformatted file gets reformatted
-    it("reformats unformatted.ts with correct settings", async () => {
-        const input = readFileSync(
-            resolve(prettierFixture, "unformatted.ts"),
-            "utf-8",
+    it("sorts FSD alias imports top-down in a single block", async () => {
+        const { output } = await fix(
+            [
+                "import sibling from \"./local\";",
+                "import shared from \"@/shared/ui\";",
+                "import react from \"react\";",
+                "import user from \"@/entities/user\";",
+                "import lib from \"@/lib\";",
+                "import page from \"@/pages/home\";",
+                "import feature from \"@/features/auth\";",
+                "import app from \"@/app\";",
+                "import widget from \"@/widgets/header\";",
+                "import subApp from \"@/app/providers\";",
+                "",
+                "export { app, feature, lib, page, react, shared, sibling, subApp, user, widget };",
+                "",
+            ].join("\n"),
+            { fsd: true },
         );
-        const output = await prettier.format(input, {
-            ...prettierConfig,
-            parser: "typescript",
-        });
-        expect(output).not.toBe(input);
-        // Check 4-space indent
-        const lines = output.split("\n").filter((l) => l.startsWith(" "));
-        for (const line of lines) {
-            const indent = line.match(/^( +)/)?.[1]?.length ?? 0;
-            expect(indent % 4).toBe(0);
-        }
+        expect(output.slice(0, output.indexOf("\nexport"))).toBe(`import react from "react";
+
+import app from "@/app";
+import subApp from "@/app/providers";
+import page from "@/pages/home";
+import widget from "@/widgets/header";
+import feature from "@/features/auth";
+import user from "@/entities/user";
+import shared from "@/shared/ui";
+import lib from "@/lib";
+
+import sibling from "./local";
+`);
     });
 
-    // T23: Import sorting works (plugin resolution)
-    it("sorts imports when the shared config is spread with an override", async () => {
-        const input = readFileSync(
-            resolve(prettierFixture, "unsorted-imports.ts"),
-            "utf-8",
-        );
-        const output = await prettier.format(input, {
-            ...prettierConfig,
-            parser: "typescript",
-            singleQuote: true,
-        });
-        const lines = output.split("\n").filter((l) => l.startsWith("import"));
-        // node:fs should come before express (builtin before third-party)
-        const fsIndex = lines.findIndex((l) => l.includes("'node:fs'"));
-        const expressIndex = lines.findIndex((l) => l.includes("'express'"));
-        expect(fsIndex).not.toBe(-1);
-        expect(expressIndex).not.toBe(-1);
-        expect(fsIndex).toBeLessThan(expressIndex);
+    it("does not apply autofixes that change behavior or delete text", async () => {
+        const code = [
+            "/**",
+            " * @internal Keeps this description.",
+            " */",
+            "export interface Plugin {",
+            "    augment(value: string): void;",
+            "}",
+            "",
+            "export type Shape = { value: string };",
+            "",
+            "export function f() {",
+            "    let result: number | undefined = undefined;",
+            "    result = 1;",
+            "    return result;",
+            "}",
+            "",
+        ].join("\n");
+        expect((await fix(code)).output).toBe(code);
     });
 
-    // T33: Comprehensive import sorting with all 5 groups
-    it("sorts imports across all 5 configured groups", async () => {
-        const input = readFileSync(
-            resolve(prettierFixture, "all-groups-imports.ts"),
-            "utf-8",
-        );
-        const output = await prettier.format(input, {
-            ...prettierConfig,
-            parser: "typescript",
-        });
-        const lines = output.split("\n");
-        const importLines = lines.filter((l) => l.startsWith("import"));
-
-        const classify = (line: string) => {
-            const match = line.match(/from\s+["'](.+?)["']/);
-            if (!match) return "unknown";
-            const path = match[1];
-            if (path.startsWith("node:")) return "builtin";
-            if (path.startsWith("@/")) return "alias";
-            if (path.startsWith("../../../")) return "deep-parent";
-            if (path.startsWith("..")) return "relative-parent";
-            if (path.startsWith("./")) return "local";
-            return "third-party";
-        };
-
-        const groups = importLines.map(classify);
-        const expectedOrder = [
-            "builtin",
-            "third-party",
-            "alias",
-            "deep-parent",
-            "relative-parent",
-            "local",
-        ];
-        const seenOrder = groups.filter(
-            (g, i) => i === 0 || g !== groups[i - 1],
-        );
-        expect(seenOrder).toEqual(expectedOrder);
-
-        // Verify blank-line separators between groups
-        for (let i = 0; i < importLines.length - 1; i++) {
-            const currentGroup = classify(importLines[i]);
-            const nextImport = importLines[i + 1];
-            const nextGroup = classify(nextImport);
-            if (currentGroup !== nextGroup) {
-                const currentLineIdx = lines.indexOf(importLines[i]);
-                const nextLineIdx = lines.indexOf(nextImport);
-                expect(nextLineIdx - currentLineIdx).toBeGreaterThan(1);
-            }
-        }
-    });
-
-    // T34: Decorator + import sorting
-    it("formats files with decorators and sorts imports", async () => {
-        const input = readFileSync(
-            resolve(prettierFixture, "decorator-imports.ts"),
-            "utf-8",
-        );
-        const output = await prettier.format(input, {
-            ...prettierConfig,
-            parser: "typescript",
-        });
-
-        // No SyntaxError thrown — decorator parsing works
-        expect(output).toBeDefined();
-
-        // Decorator syntax preserved
-        expect(output).toContain("@log");
-
-        // Imports sorted: builtin before local
-        const importLines = output
-            .split("\n")
-            .filter((l) => l.startsWith("import"));
-        const fsIndex = importLines.findIndex((l) => l.includes("node:fs"));
-        const localIndex = importLines.findIndex((l) => l.includes("./local"));
-        expect(fsIndex).not.toBe(-1);
-        expect(localIndex).not.toBe(-1);
-        expect(fsIndex).toBeLessThan(localIndex);
+    it("reports text after modifier tags without removing it", async () => {
+        const code = "/**\n * @internal Keeps this description.\n */\nexport const value = 1;\n";
+        const { output, remaining } = await fix(code);
+        expect(output).toBe(code);
+        expect(remaining).toEqual(["jsdoc/empty-tags"]);
     });
 });
 
@@ -253,11 +229,7 @@ describe("TypeScript integration", () => {
 
     // T25: Strict mode catches violations
     it("strict mode catches implicit any", () => {
-        const result = runTsc(
-            "--ignoreConfig",
-            "--strict",
-            resolve(tsFixture, "src/strict-violation.ts"),
-        );
+        const result = runTsc("--ignoreConfig", "--strict", resolve(tsFixture, "src/strict-violation.ts"));
         expect(result.status).not.toBe(0);
         expect(result.stdout).toContain("error TS7006");
     });
