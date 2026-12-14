@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the ESLint preset is now built on `@antfu/eslint-config` 10 and formats code with ESLint Stylistic. The default export of `@fozy-labs/js-configs/eslint` is the `fozy(options, ...configs)` factory; `configs.base` was removed. Use `fozy({ fsd: true, react: true })` instead of `defineConfig({ extends: [...] })`. `configs.fsd` and `configs.react` remain as plain flat configs.
+- **Breaking:** rule names use antfu's prefixes (`ts/*` instead of `@typescript-eslint/*`, `style/*`, `import/*`, `node/*`, `test/*`). Update overrides and `eslint-disable` comments.
+- **Breaking:** the style is now enforced by ESLint: 4 spaces (2 in JSON, YAML and TOML), double quotes (single quotes allowed to avoid escaping), semicolons, trailing commas in multi-line literals, and a 120-character limit that is reported but not wrapped. Line breaks in your code are kept. Single-line blocks are expanded; brace-less one-line statements are allowed. Imports are sorted with `perfectionist/sort-imports` in the previous group order, with type-only imports last; with `fsd`, alias imports are sorted by layer.
+- The `type` option selects the strictness of type-aware rules: `"app"` (default) reports unsafe `any` use, `"lib"` allows it. `ts/explicit-function-return-type` is off in both modes. `ts/strict-boolean-expressions` and `ts/promise-function-async` are off. Rules whose autofix changes behavior are off: `ts/method-signature-style`, `ts/consistent-type-definitions` and `no-undef-init`. `jsdoc/empty-tags` still warns, but its autofix, which deletes the text after a tag such as `@internal`, is disabled.
+
+### Removed
+
+- **Breaking:** the Prettier presets (`@fozy-labs/js-configs/prettier`) and the `prettier` peer dependency. Remove the `"prettier"` key or `prettier.config.*` and run `eslint --fix` once.
+- Dependencies on `@eslint/js`, `typescript-eslint`, `eslint-config-prettier` and `@ianvs/prettier-plugin-sort-imports`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Changed

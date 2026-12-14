@@ -1,21 +1,23 @@
 import { resolve } from "node:path";
 
 import { ESLint } from "eslint";
-import { defineConfig } from "eslint/config";
+import fozy from "../index.js";
 
-import { configs } from "../index.js";
+import type { Linter } from "eslint";
 
 const cwd = resolve(
     import.meta.dirname,
     "../../__tests__/fixtures/fsd-project",
 );
+// Only React diagnostics are asserted here; the rest of the preset also runs.
+function reactOnly(messages: Linter.LintMessage[]) {
+    return messages.filter(({ ruleId }) => ruleId?.startsWith("react-"));
+}
+
 const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
-    overrideConfig: defineConfig(
-        { extends: [configs.base, configs.react, configs.fsd] },
-        { languageOptions: { parserOptions: { tsconfigRootDir: cwd } } },
-    ),
+    overrideConfig: await fozy({ react: true, fsd: true, typescript: { parserOptions: { tsconfigRootDir: cwd } } }),
 });
 
 describe("React ESLint config", () => {
@@ -25,7 +27,7 @@ describe("React ESLint config", () => {
         );
 
         expect(
-            result.messages.map(({ ruleId, message, severity }) => ({
+            reactOnly(result.messages).map(({ ruleId, message, severity }) => ({
                 ruleId,
                 message,
                 severity,
@@ -57,7 +59,7 @@ describe("React ESLint config", () => {
             "src/shared/ui/GoodComponent.tsx",
         );
 
-        expect(result.messages).toEqual([]);
+        expect(reactOnly(result.messages)).toEqual([]);
     });
 
     it.each([
@@ -69,14 +71,10 @@ describe("React ESLint config", () => {
             const lint = new ESLint({
                 cwd,
                 overrideConfigFile: true,
-                overrideConfig: defineConfig(
-                    { extends: [configs.base, configs.react] },
-                    {
-                        languageOptions: {
-                            parserOptions: { tsconfigRootDir: cwd },
-                        },
-                    },
-                ),
+                overrideConfig: await fozy({
+                    react: true,
+                    typescript: { parserOptions: { tsconfigRootDir: cwd } },
+                }),
             });
             const [result] = await lint.lintText(
                 `import { useState } from "react";
@@ -92,7 +90,7 @@ describe("React ESLint config", () => {
             );
 
             expect(
-                result.messages.map(({ ruleId, message, severity }) => ({
+                reactOnly(result.messages).map(({ ruleId, message, severity }) => ({
                     ruleId,
                     message,
                     severity,
@@ -114,7 +112,7 @@ describe("React ESLint config", () => {
         const [result] = await eslint.lintFiles(file);
         const config = await eslint.calculateConfigForFile(file);
 
-        expect(result.messages.map(({ ruleId }) => ruleId)).toEqual([
+        expect(reactOnly(result.messages).map(({ ruleId }) => ruleId)).toEqual([
             "react-hooks/rules-of-hooks",
         ]);
         expect(config?.rules?.["react-hooks/purity"]).toEqual([2]);

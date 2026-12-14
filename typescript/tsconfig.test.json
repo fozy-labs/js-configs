@@ -1,6 +1,6 @@
 {
-    "compilerOptions": {
-        "types": ["vitest/globals"],
-        "noEmit": true
-    }
+  "compilerOptions": {
+    "types": ["vitest/globals"],
+    "noEmit": true
+  }
 }
