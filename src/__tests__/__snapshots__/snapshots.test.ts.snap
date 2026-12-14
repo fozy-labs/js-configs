@@ -129,6 +129,7 @@ exports[`Config snapshots > eslint config matches snapshot 1`] = `
           "ignoreUrls": true,
         },
       ],
+      "style/multiline-ternary": "off",
       "style/quotes": [
         "error",
         "double",
